@@ -42,7 +42,7 @@ jest.mock('@/src/lib/api/workoutSessions', () => ({
   sessionAction: jest.fn(),
 }));
 
-import { isTransientStatus, processOfflineQueue } from '../syncEngine';
+import { isTransientStatus, onOfflineSync, processOfflineQueue } from '../syncEngine';
 
 const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });
 
@@ -251,5 +251,57 @@ describe('custom exercises created offline', () => {
     expect(mockLogSet).toHaveBeenCalledTimes(1);
     expect(mockQueue).toHaveLength(0);
     expect(result.errors.map((e) => e.mutation.id)).toEqual(['c1', 'm1']);
+  });
+});
+
+describe('live workout sets', () => {
+  const { sessionAction } = jest.requireMock('@/src/lib/api/workoutSessions') as { sessionAction: jest.Mock };
+
+  beforeEach(() => {
+    mockQueue.length = 0;
+    mockLogSet.mockReset();
+    sessionAction.mockReset();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('holds a finish while an earlier set of that workout has to retry', async () => {
+    queueLogSet('m1');
+    mockQueue.push({ id: 'f1', type: 'FINISH_SESSION', payload: { sessionId: 'real-session', timestamp: 'x' }, timestamp: Date.now() + 1 });
+    mockLogSet.mockRejectedValue(new Error('Network request failed'));
+
+    await processOfflineQueue();
+
+    expect(sessionAction).not.toHaveBeenCalled();
+    expect(mockQueue.map((m) => m.id)).toEqual(['m1', 'f1']);
+  });
+
+  it('doesn’t refetch screens when only live sets synced', async () => {
+    const listener = jest.fn();
+    const off = onOfflineSync(listener);
+    mockQueue.push({ id: 'l1', type: 'LOG_SET', payload: { sessionId: 'real-session', exerciseUuid: 'ex', setNumber: 1, reps: 8, live: true }, timestamp: 1 });
+    mockLogSet.mockResolvedValue({ id: 'srv' });
+    await processOfflineQueue();
+    expect(listener).not.toHaveBeenCalled();
+
+    queueLogSet('m1');
+    await processOfflineQueue();
+    expect(listener).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it('a second call during a run waits for it, including the extra pass', async () => {
+    let release!: () => void;
+    mockLogSet.mockImplementationOnce(() => new Promise((r) => { release = () => r({ id: 'srv-1' }); }));
+    mockLogSet.mockResolvedValue({ id: 'srv-2' });
+    queueLogSet('m1');
+    const first = processOfflineQueue();
+    await new Promise((r) => setTimeout(r, 0));
+    mockQueue.push({ id: 'm2', type: 'LOG_SET', payload: { sessionId: 'real-session', exerciseUuid: 'ex', setNumber: 2, reps: 8 }, timestamp: Date.now() + 1 });
+    const second = processOfflineQueue();
+    release();
+
+    await expect(second).resolves.toMatchObject({ processed: 2 });
+    await first;
+    expect(mockQueue).toHaveLength(0);
   });
 });

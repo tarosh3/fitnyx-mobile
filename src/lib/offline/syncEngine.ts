@@ -31,6 +31,12 @@ export interface SyncResult {
   processed: number;
   failed: number;
   errors: Array<{ mutation: OfflineMutation; error: string }>;
+  /**
+   * Synced changes other than the live logger's sets (`payload.live`). Those
+   * already show on the logger, so syncing them alone doesn't refetch screens:
+   * each set would otherwise refetch every open query mid-workout.
+   */
+  refresh?: number;
 }
 
 const resolveSessionId = resolveId;
@@ -224,7 +230,7 @@ export function isTransientStatus(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-let syncInProgress = false;
+let currentRun: Promise<SyncResult> | null = null;
 let rerunRequested = false;
 const syncListeners = new Set<(result: SyncResult) => void>();
 
@@ -234,29 +240,32 @@ export function onOfflineSync(listener: (result: SyncResult) => void): () => voi
   return () => syncListeners.delete(listener);
 }
 
-export async function processOfflineQueue(): Promise<SyncResult> {
+export function processOfflineQueue(): Promise<SyncResult> {
   // Prevent concurrent sync runs (AuthProvider + SyncManager can both trigger).
   // A trigger that lands mid-run (a set logged while syncing) gets one more
-  // pass afterwards instead of waiting for the next reconnect.
-  if (syncInProgress) {
+  // pass afterwards instead of waiting for the next reconnect, and waits for
+  // it: Finish relies on that to send the workout's sets first.
+  if (currentRun) {
     rerunRequested = true;
-    return { processed: 0, failed: 0, errors: [] };
+    return currentRun;
   }
-  syncInProgress = true;
+  currentRun = runQueue().finally(() => {
+    currentRun = null;
+  });
+  return currentRun;
+}
 
-  const total: SyncResult = { processed: 0, failed: 0, errors: [] };
-  try {
-    do {
-      rerunRequested = false;
-      const result = await processOfflineQueueInternal();
-      total.processed += result.processed;
-      total.failed = result.failed;
-      total.errors = result.errors;
-    } while (rerunRequested);
-  } finally {
-    syncInProgress = false;
-  }
-  if (total.processed > 0) syncListeners.forEach((listener) => listener(total));
+async function runQueue(): Promise<SyncResult> {
+  const total: SyncResult = { processed: 0, failed: 0, errors: [], refresh: 0 };
+  do {
+    rerunRequested = false;
+    const result = await processOfflineQueueInternal();
+    total.processed += result.processed;
+    total.refresh = (total.refresh ?? 0) + (result.refresh ?? 0);
+    total.failed = result.failed;
+    total.errors = result.errors;
+  } while (rerunRequested);
+  if (total.refresh) syncListeners.forEach((listener) => listener(total));
   return total;
 }
 
@@ -267,7 +276,11 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
   // Sort by timestamp to process in order
   const sorted = [...queue].sort((a, b) => a.timestamp - b.timestamp);
 
-  const result: SyncResult = { processed: 0, failed: 0, errors: [] };
+  const result: SyncResult = { processed: 0, failed: 0, errors: [], refresh: 0 };
+  // A session with a change still to retry: its later pause/resume/finish/
+  // abandon waits too, so a finish never reaches the server before its sets
+  // (Grit and the summary are scored from what the server has).
+  const stalledSessions = new Set<string>();
   // Offline sessions whose START the server permanently rejected — their sets
   // and actions can never sync, so they're dropped instead of retried forever.
   const rejectedSessions = new Set<string>();
@@ -277,6 +290,7 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
   const rejectedExercises = new Set<string>();
 
   for (const mutation of sorted) {
+    const sessionKey = typeof mutation.payload?.sessionId === 'string' ? await resolveId(mutation.payload.sessionId) : null;
     if (mutation.payload?.sessionId && rejectedSessions.has(mutation.payload.sessionId)) {
       await removeFromOfflineQueue(mutation.id);
       result.failed++;
@@ -291,14 +305,22 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
       continue;
     }
     if (exerciseUuid && waitingExercises.has(exerciseUuid)) {
+      if (sessionKey) stalledSessions.add(sessionKey);
       result.failed++;
       result.errors.push({ mutation, error: 'Exercise not yet synced — will retry' });
+      continue;
+    }
+    const isSessionAction = mutation.type !== 'START_SESSION' && mutation.type.endsWith('_SESSION');
+    if (isSessionAction && sessionKey && stalledSessions.has(sessionKey)) {
+      result.failed++;
+      result.errors.push({ mutation, error: 'Waiting on an earlier change — will retry' });
       continue;
     }
     try {
       await processMutation(mutation);
       await removeFromOfflineQueue(mutation.id);
       result.processed++;
+      if (!mutation.payload?.live) result.refresh = (result.refresh ?? 0) + 1;
     } catch (error: any) {
       const message = error?.message || 'Unknown error';
       const status = error?.status;
@@ -311,6 +333,7 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
       //   dropping on 429 would silently lose sets.
       if (message.includes('not yet synced') || !status || isTransientStatus(status)) {
         if (mutation.type === 'CREATE_EXERCISE') waitingExercises.add(mutation.payload?.uuid);
+        if (sessionKey) stalledSessions.add(sessionKey);
         result.failed++;
         result.errors.push({ mutation, error: message });
         continue;

@@ -23,6 +23,10 @@ import { useAuth } from '@/src/providers/AuthProvider';
 import { useWorkout } from '@/src/providers/WorkoutProvider';
 import type { Exercise } from '@/src/types/exercise';
 
+// Sets are saved on the phone first and synced in the background: a weak signal
+// must never hold up a ✓.
+const LOCAL_FIRST = { localFirst: true };
+
 export interface LoggedResult {
   log: ExerciseLog;
   pr: boolean;
@@ -171,7 +175,7 @@ export function useWorkoutLogger(sessionId: string) {
     // every later set would follow the early stop down.
     const nextRow = actual ? pendingRows(b)[pi + 1] : undefined;
     const t = trackingOf(b.exercise);
-    let created = await offlineLogSet(sessionId, { exercise_uuid: b.uuid, set_number: nextSetNumber(b.logs), ...draftToLog(t, row) });
+    let created = await offlineLogSet(sessionId, { exercise_uuid: b.uuid, set_number: nextSetNumber(b.logs), ...draftToLog(t, row) }, LOCAL_FIRST);
     // The server flags records; a set queued offline has no flag until it syncs, so
     // "New best!" never showed offline. Judge it here; the server rechecks on sync.
     if (isOfflineId(created.id) && (beatsBest(b, created.weight_kg) || beatsBestAssist(b, created.assist_kg))) {
@@ -195,12 +199,12 @@ export function useWorkoutLogger(sessionId: string) {
 
   const updateLog = async (bi: number, logId: string, d: DraftSet, rpe?: number | null) => {
     const t = trackingOf(blocksRef.current[bi]?.exercise);
-    const updated = await offlineUpdateLog(sessionId, logId, draftToUpdate(t, d, rpe));
+    const updated = await offlineUpdateLog(sessionId, logId, draftToUpdate(t, d, rpe), LOCAL_FIRST);
     patch(bi, (b) => ({ ...b, logs: b.logs.map((l) => (l.id === logId ? { ...l, ...updated } : l)) }));
   };
 
   const deleteLog = async (bi: number, logId: string) => {
-    await offlineDeleteLog(sessionId, logId);
+    await offlineDeleteLog(sessionId, logId, LOCAL_FIRST);
     patch(bi, (b) => ({ ...b, logs: b.logs.filter((l) => l.id !== logId) }));
   };
 

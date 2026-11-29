@@ -12,7 +12,8 @@ import {
   localDateKey,
   SessionWithLogs,
 } from '@/src/lib/api/workoutSessions';
-import { addToOfflineQueue, updateOfflineQueue } from '@/src/lib/cache/indexeddb';
+import { addToOfflineQueue, getOfflineQueue, updateOfflineQueue } from '@/src/lib/cache/indexeddb';
+import { processOfflineQueue } from './syncEngine';
 import {
   generateOfflineId,
   isOfflineId,
@@ -136,11 +137,21 @@ export async function offlineGetSession(requestedId: string): Promise<SessionWit
   return { session, exercise_logs: logs };
 }
 
+/**
+ * `localFirst`: save on the phone and queue, never wait for the network. The
+ * live logger uses it: on a weak signal NetInfo still says online, and a ✓
+ * waited out the 10 s request timeout before the row moved. SyncManager sends
+ * the queue in the background as soon as something is added.
+ */
+export interface SetWriteOptions {
+  localFirst?: boolean;
+}
+
 // --- Log Set ---
 
-export async function offlineLogSet(requestedId: string, data: LogExerciseInput): Promise<ExerciseLog> {
+export async function offlineLogSet(requestedId: string, data: LogExerciseInput, opts: SetWriteOptions = {}): Promise<ExerciseLog> {
   const sessionId = await resolveId(requestedId);
-  const online = await checkOnline();
+  const online = !opts.localFirst && (await checkOnline());
 
   // A custom exercise still waiting in the queue: the server doesn't know it
   // yet, so its set queues behind it instead of failing with a 400.
@@ -197,6 +208,7 @@ export async function offlineLogSet(requestedId: string, data: LogExerciseInput)
       durationSec: data.actual_duration_sec,
       distanceM: data.actual_distance_m,
       rpe: data.rpe,
+      ...(opts.localFirst ? { live: true } : {}),
     },
   });
 
@@ -213,12 +225,13 @@ export async function markOfflineLogPr(requestedSessionId: string, logId: string
 export async function offlineUpdateLog(
   requestedSessionId: string,
   requestedLogId: string,
-  data: { actual_reps?: number; actual_weight_kg?: number; actual_assist_kg?: number; actual_duration_sec?: number; actual_distance_m?: number; rpe?: number }
+  data: { actual_reps?: number; actual_weight_kg?: number; actual_assist_kg?: number; actual_duration_sec?: number; actual_distance_m?: number; rpe?: number },
+  opts: SetWriteOptions = {}
 ): Promise<ExerciseLog> {
   // A set logged offline that has since synced is edited by its server id.
   const sessionId = await resolveId(requestedSessionId);
   const logId = await resolveId(requestedLogId);
-  const online = await checkOnline();
+  const online = !opts.localFirst && (await checkOnline());
 
   if (online && !isOfflineId(logId)) {
     try {
@@ -245,6 +258,12 @@ export async function offlineUpdateLog(
     (await updateOfflineLog(sessionId, logId, updates)) ??
     (await updateOfflineLog(requestedSessionId, requestedLogId, updates));
 
+  if (!updated && opts.localFirst && !isOfflineId(logId)) {
+    // Not in the phone's copy, so only the server can change it.
+    const log = await updateExerciseLog(logId, data);
+    await upsertOfflineLog(sessionId, log).catch(() => undefined);
+    return log;
+  }
   if (!updated) throw new Error('Log not found in offline store');
 
   if (isOfflineId(logId)) {
@@ -257,6 +276,7 @@ export async function offlineUpdateLog(
       payload: {
         sessionId, logId, reps: data.actual_reps, weightKg: data.actual_weight_kg, assistKg: data.actual_assist_kg,
         durationSec: data.actual_duration_sec, distanceM: data.actual_distance_m, rpe: data.rpe,
+        ...(opts.localFirst ? { live: true } : {}),
       },
     });
   }
@@ -266,10 +286,10 @@ export async function offlineUpdateLog(
 
 // --- Delete Log ---
 
-export async function offlineDeleteLog(requestedSessionId: string, requestedLogId: string): Promise<void> {
+export async function offlineDeleteLog(requestedSessionId: string, requestedLogId: string, opts: SetWriteOptions = {}): Promise<void> {
   const sessionId = await resolveId(requestedSessionId);
   const logId = await resolveId(requestedLogId);
-  const online = await checkOnline();
+  const online = !opts.localFirst && (await checkOnline());
 
   if (online && !isOfflineId(logId)) {
     try {
@@ -297,7 +317,7 @@ export async function offlineDeleteLog(requestedSessionId: string, requestedLogI
     await deleteOfflineLog(sessionId, logId);
     await addToOfflineQueue({
       type: 'DELETE_SET',
-      payload: { sessionId, logId },
+      payload: { sessionId, logId, ...(opts.localFirst ? { live: true } : {}) },
     });
   }
 }
@@ -354,6 +374,30 @@ async function removeQueuedLogSet(
 
 // --- Session Actions (pause/resume/finish/abandon) ---
 
+// Finish waits this long for the workout's queued sets. Past it, the finish
+// queues behind them instead of reaching the server first.
+const FINISH_FLUSH_MS = 8_000;
+
+async function hasQueuedFor(sessionId: string): Promise<boolean> {
+  for (const m of await getOfflineQueue()) {
+    const sid = m.payload?.sessionId;
+    if (typeof sid === 'string' && (await resolveId(sid)) === sessionId) return true;
+  }
+  return false;
+}
+
+/** Sends the queue for up to `ms`. True when nothing of this session is left in it. */
+async function flushSession(sessionId: string, ms: number): Promise<boolean> {
+  if (!(await hasQueuedFor(sessionId))) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    processOfflineQueue().catch(() => undefined),
+    new Promise((resolve) => { timer = setTimeout(resolve, ms); }),
+  ]);
+  clearTimeout(timer);
+  return !(await hasQueuedFor(sessionId));
+}
+
 async function offlineSessionAction(
   actionType: 'pause' | 'resume' | 'finish' | 'abandon',
   requestedId: string,
@@ -362,8 +406,14 @@ async function offlineSessionAction(
 ): Promise<WorkoutSession | null> {
   const sessionId = await resolveId(requestedId);
   const online = await checkOnline();
+  // The server scores a finished workout (Grit, summary) from the sets it has,
+  // so sets still queued go first. A finish it can't wait for is queued after
+  // them, which needs the phone's copy of the session.
+  const finishAfterSets =
+    online && actionType === 'finish' && !isOfflineId(sessionId) &&
+    !(await flushSession(sessionId, FINISH_FLUSH_MS)) && !!(await getOfflineSession(sessionId));
 
-  if (online && !isOfflineId(sessionId)) {
+  if (online && !isOfflineId(sessionId) && !finishAfterSets) {
     try {
       const result = await sessionAction(actionType, { sessionId, timestamp: at });
       // Sync local offline state so stale sessions don't resurrect

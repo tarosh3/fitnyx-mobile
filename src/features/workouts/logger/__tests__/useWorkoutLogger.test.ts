@@ -91,7 +91,7 @@ describe('logging a set a timer ran on', () => {
     const result = await load();
 
     await act(async () => { await result.current.logPending(0, 0, { durationSec: 420 }); });
-    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ exercise_uuid: 'tread', actual_duration_sec: 420 }));
+    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ exercise_uuid: 'tread', actual_duration_sec: 420 }), { localFirst: true });
   });
 
   it('an early stop is that set only: later sets keep their target', async () => {
@@ -103,7 +103,7 @@ describe('logging a set a timer ran on', () => {
     const result = await load();
 
     await act(async () => { await result.current.logPending(0, 0, { durationSec: 19 }); });
-    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ actual_duration_sec: 19 }));
+    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ actual_duration_sec: 19 }), { localFirst: true });
     expect(pendingRows(result.current.blocks[0]).map((r) => r.durationSec)).toEqual([60, 60]);
   });
 
@@ -115,7 +115,7 @@ describe('logging a set a timer ran on', () => {
     const result = await load();
 
     await act(async () => { await result.current.logPending(0, 0); });
-    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ actual_duration_sec: 1200 }));
+    expect(offlineLogSet).toHaveBeenCalledWith('s1', expect.objectContaining({ actual_duration_sec: 1200 }), { localFirst: true });
   });
 });
 
