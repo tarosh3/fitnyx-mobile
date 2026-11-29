@@ -5,7 +5,9 @@ import { cacheKeys } from '@/src/lib/cache/keys';
 import { WorkoutPlan } from '@/src/lib/api/workoutPlans';
 
 export const MAX_CUSTOM_PLANS = 2;
-export const MAX_SETS_PER_EXERCISE = 20;
+// Same as the backend's set_number cap (wlMaxSetNumber): the live logger saves
+// every set here first, so a lower cap would block sets the server accepts.
+export const MAX_SETS_PER_EXERCISE = 100;
 
 export async function canStartSession(): Promise<{ allowed: boolean; reason?: string }> {
   const activeId = await getActiveOfflineSessionId();

@@ -42,7 +42,7 @@ export async function logRun(userId: string, run: RunState, nowMs = Date.now()):
   const log = await offlineLogSet(run.sessionId, {
     exercise_uuid: run.exerciseUuid, set_number: nextSetNumber(done), actual_reps: 0,
     actual_duration_sec: Math.round(activeSec), actual_distance_m: distanceM > 0 ? Math.round(distanceM) : undefined,
-  });
+  }, { localFirst: true });
   await saveComfort(userId, machine.id, learnedComfort(machine, run.comfort, run.adjust)).catch(() => undefined);
   await addHistory(userId, { programId: run.programId, at: nowMs, sec: Math.round(activeSec), distanceM: Math.round(distanceM) }).catch(() => undefined);
   await clearRun(userId).catch(() => undefined);

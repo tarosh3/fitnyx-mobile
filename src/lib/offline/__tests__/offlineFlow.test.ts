@@ -164,3 +164,67 @@ it('keeps a set saved online when the network drops and the app restarts offline
   expect(edited.reps).toBe(10);
   expect((await getOfflineQueue()).map((m) => m.type)).toEqual(['LOG_SET', 'UPDATE_SET']);
 });
+
+describe('local-first sets (live logger)', () => {
+  const running = () => ({
+    id: 'srv-live', user_id: 'u1', status: 'in_progress' as const, total_duration_sec: 0,
+    started_at: new Date(Date.now() - 60_000).toISOString(), last_resumed_at: new Date(Date.now() - 60_000).toISOString(),
+    created_at: new Date().toISOString(), workout_date: '2026-11-29',
+  });
+
+  it('saves on the phone and queues without waiting for the server, even online', async () => {
+    await persistSessionState(running(), []);
+    setOnline(true);
+
+    const log = await offlineLogSet('srv-live', set(1), { localFirst: true });
+    expect(log.id).toMatch(/^offline-/);
+    expect(mockApi.logExerciseSet).not.toHaveBeenCalled();
+    expect(await getOfflineLogs('srv-live')).toHaveLength(1);
+
+    const edited = await offlineUpdateLog('srv-live', log.id, { actual_reps: 12 }, { localFirst: true });
+    expect(edited.reps).toBe(12);
+    expect(mockApi.updateExerciseLog).not.toHaveBeenCalled();
+
+    const queue = await getOfflineQueue();
+    expect(queue).toHaveLength(1);
+    expect(queue[0]).toMatchObject({ type: 'LOG_SET', payload: { reps: 12, live: true } });
+  });
+
+  it('edits and deletes a synced set on the phone too, queuing the change', async () => {
+    await persistSessionState(running(), [{ id: 'srv-log-a', session_id: 'srv-live', exercise_uuid: 'squat', set_index: 1, reps: 8, created_at: new Date().toISOString() } as never]);
+    setOnline(true);
+
+    await offlineUpdateLog('srv-live', 'srv-log-a', { actual_reps: 9 }, { localFirst: true });
+    await offlineDeleteLog('srv-live', 'srv-log-a', { localFirst: true });
+    expect(mockApi.updateExerciseLog).not.toHaveBeenCalled();
+    expect(mockApi.deleteExerciseLog).not.toHaveBeenCalled();
+    expect((await getOfflineQueue()).map((m) => m.type)).toEqual(['UPDATE_SET', 'DELETE_SET']);
+  });
+
+  it('sends queued sets before finishing, so the server scores the whole workout', async () => {
+    await persistSessionState(running(), []);
+    setOnline(true);
+    await offlineLogSet('srv-live', set(1), { localFirst: true });
+    await offlineLogSet('srv-live', set(2), { localFirst: true });
+
+    await offlineFinishSession('srv-live');
+
+    expect(mockApi.logExerciseSet).toHaveBeenCalledTimes(2);
+    expect(mockApi.sessionAction).toHaveBeenCalledWith('finish', expect.objectContaining({ sessionId: 'srv-live' }));
+    expect(Math.max(...mockApi.logExerciseSet.mock.invocationCallOrder)).toBeLessThan(Math.min(...mockApi.sessionAction.mock.invocationCallOrder));
+    expect(await getOfflineQueue()).toHaveLength(0);
+  });
+
+  it('queues the finish behind sets that still can’t be sent', async () => {
+    await persistSessionState(running(), []);
+    setOnline(true);
+    await offlineLogSet('srv-live', set(1), { localFirst: true });
+    mockApi.logExerciseSet.mockRejectedValueOnce(new Error('Network request failed'));
+
+    const finished = await offlineFinishSession('srv-live');
+
+    expect(finished.status).toBe('completed');
+    expect(mockApi.sessionAction).not.toHaveBeenCalled();
+    expect((await getOfflineQueue()).map((m) => m.type)).toEqual(['LOG_SET', 'FINISH_SESSION']);
+  });
+});

@@ -60,7 +60,7 @@ describe('logRun', () => {
   it('logs the next set of that exercise, remembers the settings and closes the run', async () => {
     mockGet.mockResolvedValue({ exercise_logs: [{ exercise_uuid: 'tread', set_index: 2 }, { exercise_uuid: 'other', set_index: 7 }] });
     await logRun('u1', run, 60_000);
-    expect(mockLog).toHaveBeenCalledWith('s1', expect.objectContaining({ exercise_uuid: 'tread', set_number: 3, actual_reps: 0, actual_duration_sec: 60, actual_distance_m: 117 }));
+    expect(mockLog).toHaveBeenCalledWith('s1', expect.objectContaining({ exercise_uuid: 'tread', set_number: 3, actual_reps: 0, actual_duration_sec: 60, actual_distance_m: 117 }), { localFirst: true });
     expect(mockComfort).toHaveBeenCalledWith('u1', 'treadmill', expect.objectContaining({ primary: 11 }));
     expect(mockHistory).toHaveBeenCalledWith('u1', expect.objectContaining({ programId: 'fat-burn', sec: 60 }));
     expect(mockClear).toHaveBeenCalledWith('u1');
