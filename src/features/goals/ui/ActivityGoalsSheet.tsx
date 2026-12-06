@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { formatGoal, GOAL_KINDS, GOAL_META, type GoalKind } from '@/src/features/goals/model';
 import { GOAL_ICONS } from '@/src/features/goals/ui/GoalRings';
@@ -13,8 +13,13 @@ import { spacing, type } from '@/src/styles/tokens';
 
 const HINTS: Record<GoalKind, string> = {
   distance: 'Runs, walks and rides',
-  burn: 'Roams and workouts, or all-day active energy with Health sync',
-  steps: 'Runs and walks, or all-day steps with Health sync',
+  // iPhone counts all-day steps itself (CoreMotion), so walking outside Roams counts too.
+  burn: Platform.OS === 'ios'
+    ? 'Roams, workouts and your everyday walking (Health sync adds the rest)'
+    : 'Roams and workouts, or all-day active energy with Health sync',
+  steps: Platform.OS === 'ios'
+    ? 'All-day steps counted by your iPhone'
+    : 'Runs and walks, or all-day steps with Health sync',
 };
 
 interface Props {

@@ -74,7 +74,8 @@ export const cacheKeys = {
   cardioRun: (userId: string) => `cardio:run:${userId}`,
   cardioComfort: (userId: string) => `cardio:comfort:${userId}`,
   cardioHistory: (userId: string) => `cardio:history:${userId}`,
-  readinessSeries: (userId: string) => `readiness:series:${userId}`,
+  // v2: series read before 2026-12-06 ignored the date range (all-time HRV/sleep).
+  readinessSeries: (userId: string) => `readiness:series:v2:${userId}`,
 } as const;
 
 export const cacheTTL = {

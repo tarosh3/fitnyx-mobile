@@ -1,5 +1,6 @@
 import type { Goals, GoalsUpdate } from '@/src/lib/api/goals';
 import type { ProgressDay } from '@/src/lib/api/progress';
+import { roamKcal } from '@/src/features/roam/calories';
 import type { HealthToday } from '@/src/lib/health';
 
 export type GoalKind = 'distance' | 'burn' | 'steps';
@@ -13,17 +14,40 @@ export interface DayActivity {
 
 export const NO_ACTIVITY: DayActivity = { distanceM: 0, kcal: 0, steps: 0 };
 
+/** What the phone measured today besides the server: the health store and the phone's own pedometer. */
+export interface DeviceToday {
+  health: HealthToday;
+  /** Steps the phone counted since midnight (iOS CoreMotion); null when unknown. */
+  phoneSteps: number | null;
+  /** For estimating the calories of those steps; null = no estimate. */
+  weightKg: number | null;
+}
+
+// Everyday walking outside a Roam: ~0.75 m a step at ~100 steps a minute (4.5 km/h).
+const STEP_M = 0.75;
+const STEPS_PER_SEC = 100 / 60;
+
+/** Active kcal of walking `steps` at an everyday pace, by the same formula as a Roam's calories. */
+export function stepsKcal(steps: number, weightKg: number | null): number {
+  if (!(steps > 0)) return 0;
+  return roamKcal('walk', steps * STEP_M, steps / STEPS_PER_SEC, weightKg);
+}
+
 /**
- * Folds today's health-store totals (all-day steps / active energy from the
- * phone or watch) into the server day. Takes the larger of the two per metric,
- * so the goal never shows less than what the app already counted and the two
- * sources are never summed (no double-counting). Distance stays app-only.
+ * Today's activity with what the device measured folded into the server day.
+ * Steps: the largest of the server's (Roams), the health store's and the
+ * phone's own pedometer — they count the same steps, so they're never summed.
+ * Calories: the server's (Roams + workouts) plus an estimate for the steps
+ * taken outside Roams, or the health store's active energy if that's larger.
+ * So without Apple Health the day still shows the phone's steps and their
+ * calories. Distance stays app-only.
  */
-export function withHealthToday(day: DayActivity, health: HealthToday): DayActivity {
+export function withDeviceToday(day: DayActivity, { health, phoneSteps, weightKg }: DeviceToday): DayActivity {
+  const walkedOutsideRoams = phoneSteps != null ? Math.max(0, phoneSteps - day.steps) : 0;
   return {
     distanceM: day.distanceM,
-    steps: health.steps != null ? Math.max(day.steps, health.steps) : day.steps,
-    kcal: health.activeKcal != null ? Math.max(day.kcal, health.activeKcal) : day.kcal,
+    steps: Math.max(day.steps, health.steps ?? 0, phoneSteps ?? 0),
+    kcal: Math.max(day.kcal + stepsKcal(walkedOutsideRoams, weightKg), health.activeKcal ?? 0),
   };
 }
 
