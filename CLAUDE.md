@@ -197,6 +197,13 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - Opening the list marks read whenever unread ones appear (cached copy, then the focus refresh) and **reloads after the server confirms** — the focus GET can still be in flight with the old count. Rows that arrived unread stay tinted while open.
 - No remote push yet: `@react-native-firebase/app` is installed but there is no messaging module, no Android `google-services.json`, no APNs entitlement (free Apple accounts can't use push).
 
+**Posts + feed (`src/features/feed/`, routes `app/feed.tsx`, `app/post/[id].tsx`; backend `/feed`, `/posts`, `internal/social`)** — 2026-12-09, remote flag `social_feed` (`useSocialFeed`: on in dev, **off in store builds until the backend with `migration_posts.sql` is live** — an older backend 404s `/feed`):
+- Nothing is posted on its own: "Post to your feed" (`PostComposerCard`) under a Roam's page and the workout summary; title prefilled by `smartTitle` ("Leg day · 2 PRs"), Friends / Only me, Show map for Roams. One post per Roam / workout (409 `ALREADY_POSTED` returns the existing post).
+- Props (the like) and comments are **optimistic and work offline**: `queue.ts` (`CREATE_POST` / `SET_PROPS` / `ADD_COMMENT` / `DELETE_COMMENT`, all idempotent server-side via client ids or PUT/DELETE), sent by the sync engine through `sync.ts`. A post of a Roam still uploading (`pending-<client id>`) or a workout started offline waits ("Source not yet synced") until `resolveId` gives the server id — SAVE_ACTIVITY maps `pending-…` → server id for this. Screens apply queued changes with `withPending`.
+- One post can be on screen twice (feed + page): changes travel by `emitPostChange`, never a refetch. ⋯ (`PostMenu`) does every step in one sheet (edit, delete, mute, report) with inline errors — toasts hide under a Modal.
+- Routes are trimmed **server-side** (`social.TrimRoute`, 200 m off both ends, also for the author); the card draws them with `RouteLine` (SVG, no tiles). Mute lives on Friends (`FriendMenu` → Mute posts). Notifications `post_props` / `post_comment` open `/post/<id>`.
+- Home: `FeedButton` in the header (dot = friends posted since the last look, `cacheKeys.feedSeen`) + `FriendsFeedStrip`; profile: "Your posts" (`/feed?user_id=me`). Feed screen tests stub `@/src/lib/api/posts` with a Proxy.
+
 **Year recap (`src/features/recap/`, route `app/recap.tsx?year=`)** — 2026-12-09, remote flag `year_recap` (default on):
 - Worked out **on the phone** from one `GET /reports/data` (1 Jan → today, or → 31 Dec once over; the backend allows 366 days) plus `/progress/daily` for kcal; only the small result is saved (`cacheKeys.yearRecap`, `recap:v2:` — bump the version if the `Recap` shape changes). No backend endpoint.
 - `model.ts` (numbers) and `slides.ts` (wording; empty slides left out) are pure and tested. Volume = weight × reps of non-warm-up sets; assistance never counts. Grit isn't in report data, so the recap has none.
@@ -227,7 +234,7 @@ PKCE flow, AsyncStorage session persistence, auto-refresh pauses when background
 
 ## Feature modules (`src/features/`)
 
-`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `recap` · `referrals` · `roam` · `share` · `workouts`
+`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `feed` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `recap` · `referrals` · `roam` · `share` · `workouts`
 
 ## UI primitives (`src/components/ui/`)
 

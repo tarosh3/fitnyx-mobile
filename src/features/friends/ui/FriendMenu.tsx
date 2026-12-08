@@ -1,4 +1,4 @@
-import { Ban, UserMinus } from 'lucide-react-native';
+import { Ban, UserMinus, Volume2, VolumeX } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -20,8 +20,10 @@ const CONFIRM: Record<MenuChange, { title: string; text: string; button: string 
  * Remove / block for one friend, confirmed inside the same sheet: opening a
  * second Modal while this one closes is dropped on iOS.
  */
-export function FriendMenu({ user, onClose, onPick }: {
+export function FriendMenu({ user, onClose, onPick, muted, onMuteToggle }: {
   user: FriendUser | null; onClose: () => void; onPick: (change: MenuChange, user: FriendUser) => void;
+  /** Feed mute (only while the feed is on): no confirmation, it's undone from here too. */
+  muted?: boolean; onMuteToggle?: (user: FriendUser) => void;
 }) {
   const c = useThemeColors();
   const [confirming, setConfirming] = useState<MenuChange | null>(null);
@@ -42,6 +44,12 @@ export function FriendMenu({ user, onClose, onPick }: {
         </View>
       ) : (
         <View style={styles.list}>
+          {onMuteToggle && user ? (
+            <Pressable testID="friend-menu-mute" accessibilityRole="button" onPress={() => onMuteToggle(user)} style={[styles.item, { backgroundColor: c.card }]}>
+              {muted ? <Volume2 size={20} color={c.text} /> : <VolumeX size={20} color={c.text} />}
+              <Text style={[styles.label, { color: c.text }]}>{muted ? 'Unmute posts' : 'Mute posts'}</Text>
+            </Pressable>
+          ) : null}
           {items.map(({ change, label, Icon, color }) => (
             <Pressable key={change} testID={`friend-menu-${change}`} accessibilityRole="button" onPress={() => setConfirming(change)}
               style={[styles.item, { backgroundColor: c.card }]}>
