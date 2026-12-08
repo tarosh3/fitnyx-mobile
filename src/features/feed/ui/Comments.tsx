@@ -3,11 +3,10 @@ import React, { forwardRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/src/components/ui/Avatar';
-import { sinceLabel } from '@/src/features/notifications/model';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { PostComment } from '@/src/lib/api/posts';
 import { radii, spacing, type } from '@/src/styles/tokens';
-import { displayName, MAX_COMMENT, QUICK_REPLIES } from '../model';
+import { displayName, MAX_COMMENT, postAge, QUICK_REPLIES } from '../model';
 
 /** One comment; long press opens its menu (delete / report). `queued` = still on this phone. */
 export function CommentRow({ comment, mine, queued, onLongPress }: {
@@ -23,7 +22,7 @@ export function CommentRow({ comment, mine, queued, onLongPress }: {
         <View style={styles.meta}>
           <Text style={[styles.who, { color: c.text }]} numberOfLines={1}>{mine ? 'You' : displayName(comment.author)}</Text>
           {queued ? <Clock3 size={12} color={c.mutedText} accessibilityLabel="Sends when you’re online" />
-            : <Text style={[styles.when, { color: c.mutedText }]}>{sinceLabel(comment.created_at)}</Text>}
+            : <Text style={[styles.when, { color: c.mutedText }]}>{postAge(comment.created_at)}</Text>}
         </View>
         <Text style={[styles.text, { color: c.text }]}>{comment.body}</Text>
       </View>

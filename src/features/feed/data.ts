@@ -269,11 +269,14 @@ export function usePostForSource(sourceId: string | null) {
   const key = user && sourceId ? cacheKeys.postForSource(user.id, sourceId) : null;
   const [postId, setPostIdState] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
-  useFocusEffect(useCallback(() => {
+  const recheck = useCallback(() => {
     if (!key || !sourceId) return;
     cacheGetStale<string>(key).then((v) => setPostIdState(v ?? null));
     pendingPostChanges().then((p) => setQueued(p.posts.has(sourceId)));
-  }, [key, sourceId]));
+  }, [key, sourceId]);
+  useFocusEffect(recheck);
+  // A queued post sent while this screen stays open: show it as posted.
+  useEffect(() => onOfflineSync(recheck), [recheck]);
   const setPostId = useCallback((id: string | null) => {
     setPostIdState(id);
     if (key && id) cacheSet(key, id, 0).catch(() => undefined);

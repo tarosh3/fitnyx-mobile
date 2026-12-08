@@ -82,6 +82,8 @@ export function PostMenu({ post, onClose, onEdit, onDelete, onMute, onReport }: 
           setError(false);
           const ok = await onEdit(post, changes);
           setError(!ok);
+          // Saved: close the sheet (the form's own onCancel would only go back to the menu).
+          if (ok) onClose();
           return ok;
         }}
           initial={{ title: post.title ?? postTitle(post), caption: post.caption, visibility: post.visibility, showMap: post.show_map }} />

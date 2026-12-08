@@ -4,13 +4,12 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/src/components/ui/Avatar';
-import { sinceLabel } from '@/src/features/notifications/model';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { Post } from '@/src/lib/api/posts';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { useFeed, useFeedSeen } from '../data';
 import { useSocialFeed } from '../flag';
-import { displayName, hasUnseen, kindLabel, postStats, postTitle } from '../model';
+import { displayName, hasUnseen, kindLabel, postAge, postStats, postTitle } from '../model';
 
 /** Home's one read of the feed, shared by the header button and the strip. */
 export function useHomeFeed() {
@@ -53,7 +52,7 @@ export function FriendsFeedStrip({ posts }: { posts: Post[] | null }) {
             <View style={styles.rowText}>
               <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{displayName(p.author)} · {postTitle(p)}</Text>
               <Text style={[styles.meta, { color: c.mutedText }]} numberOfLines={1}>
-                {kindLabel(p)}{first ? ` · ${first.value}` : ''} · {sinceLabel(p.created_at)}
+                {kindLabel(p)}{first ? ` · ${first.value}` : ''} · {postAge(p.created_at)}
               </Text>
             </View>
             {p.props_count ? (

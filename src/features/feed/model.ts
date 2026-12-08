@@ -38,7 +38,20 @@ export function smartTitle(base: string, prCount: number): string {
 export interface Stat { value: string; label: string }
 
 const km = (m: number) => (m / 1000).toFixed(m >= 100000 ? 0 : m >= 10000 ? 1 : 2);
-const minutes = (sec: number) => (sec >= 3600 ? formatClock(sec) : `${Math.max(1, Math.round(sec / 60))}m`);
+const minutes = (sec: number) => {
+  if (sec >= 3600) return formatClock(sec);
+  return sec < 60 ? `${Math.max(0, Math.round(sec))}s` : `${Math.round(sec / 60)}m`;
+};
+
+/** How long ago a post or comment was made. Spelled out: a bare "3m" next to distances reads as metres. */
+export function postAge(iso: string, now = new Date()): string {
+  const sec = Math.max(0, (now.getTime() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ago`;
+  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
 const tonnes = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
 
 /** The three numbers on a card. */

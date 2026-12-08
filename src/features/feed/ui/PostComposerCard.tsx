@@ -71,7 +71,7 @@ function Composer({ kind, sourceId, baseTitle, prCount }: { kind: PostKind; sour
     return (
       <View testID="post-composer-queued" style={[styles.card, styles.row, { backgroundColor: c.card }]}>
         <Clock3 size={20} color={c.mutedText} />
-        <Text style={[styles.text, styles.flex, { color: c.text }]}>Posts to your feed when you’re back online.</Text>
+        <Text style={[styles.text, styles.flex, { color: c.text }]}>Saved on your phone. It goes to your feed as soon as it can be sent.</Text>
       </View>
     );
   }

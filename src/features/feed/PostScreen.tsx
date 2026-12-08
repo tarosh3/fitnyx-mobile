@@ -69,7 +69,7 @@ export function PostScreen() {
       <PageHeader title="Post" backTo="/feed" />
       <View style={styles.flex}>
         {!post ? <BrandLoader style={styles.spinner} color={c.accent} /> : (
-          <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             <PostCard full post={post} onProps={() => actions.toggleProps(post)} onDoubleTap={() => actions.giveProps(post)}
               onMenu={() => setMenuOpen(true)} onComment={() => inputRef.current?.focus()} />
             {post.props_count > 0 ? (

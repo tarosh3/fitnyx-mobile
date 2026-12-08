@@ -1,6 +1,6 @@
 import type { Post } from '@/src/lib/api/posts';
 import {
-  caughtUpIndex, describeLift, draftChanges, displayName, hasUnseen, newestAt, postErrorMessage, postHighlight, postStats, postTitle,
+  caughtUpIndex, describeLift, draftChanges, displayName, hasUnseen, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
   propsLine, smartTitle, withPending,
 } from '../model';
 import { pendingFrom } from '../queue';
@@ -53,6 +53,16 @@ describe('feed model', () => {
   it('shows distance, pace (speed for a ride) and time for a Roam', () => {
     expect(postStats(roam(5230)).map((s) => s.value)).toEqual(['5.23 km', '5:30 /km', '30m']);
     expect(postStats(roam(15000, { activity_type: 'cycle' }))[1]).toEqual({ value: '30.0 km/h', label: 'Speed' });
+    expect(postStats(roam(75, { moving_time_sec: 25 }))[2].value).toBe('25s');
+  });
+
+  it('spells out how long ago, so it never reads as metres', () => {
+    const now = new Date('2026-12-09T12:00:00Z');
+    expect(postAge('2026-12-09T11:59:30Z', now)).toBe('just now');
+    expect(postAge('2026-12-09T11:57:00Z', now)).toBe('3 min ago');
+    expect(postAge('2026-12-09T09:00:00Z', now)).toBe('3 h ago');
+    expect(postAge('2026-12-07T12:00:00Z', now)).toBe('2 d ago');
+    expect(postAge('2026-11-20T12:00:00Z', now)).toBe('20 Nov');
   });
 
   it('highlights records first, then Grit, then a big day', () => {

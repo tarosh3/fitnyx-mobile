@@ -3,11 +3,10 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/src/components/ui/Avatar';
-import { sinceLabel } from '@/src/features/notifications/model';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { Post } from '@/src/lib/api/posts';
 import { radii, spacing, type } from '@/src/styles/tokens';
-import { displayName, kindLabel, postHighlight, postStats, postTitle } from '../model';
+import { displayName, kindLabel, postAge, postHighlight, postStats, postTitle } from '../model';
 import { PostHero } from './PostHero';
 import { PropsButton } from './PropsButton';
 
@@ -31,7 +30,7 @@ export function PostCard({ post, onOpen, onProps, onDoubleTap, onMenu, onComment
         <Pressable style={styles.who} onPress={onOpen} disabled={!onOpen} accessibilityRole={onOpen ? 'button' : undefined}>
           <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>{post.mine ? 'You' : displayName(post.author)}</Text>
           <View style={styles.metaRow}>
-            <Text style={[styles.meta, { color: c.mutedText }]}>{sinceLabel(post.created_at)} · {kindLabel(post)}</Text>
+            <Text style={[styles.meta, { color: c.mutedText }]}>{postAge(post.created_at)} · {kindLabel(post)}</Text>
             {post.visibility === 'only_me' ? <Lock size={12} color={c.mutedText} accessibilityLabel="Only you can see this" /> : null}
           </View>
         </Pressable>
