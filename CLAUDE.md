@@ -197,6 +197,11 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - Opening the list marks read whenever unread ones appear (cached copy, then the focus refresh) and **reloads after the server confirms** — the focus GET can still be in flight with the old count. Rows that arrived unread stay tinted while open.
 - No remote push yet: `@react-native-firebase/app` is installed but there is no messaging module, no Android `google-services.json`, no APNs entitlement (free Apple accounts can't use push).
 
+**Year recap (`src/features/recap/`, route `app/recap.tsx?year=`)** — 2026-12-09, remote flag `year_recap` (default on):
+- Worked out **on the phone** from one `GET /reports/data` (1 Jan → today, or → 31 Dec once over; the backend allows 366 days) plus `/progress/daily` for kcal; only the small result is saved (`cacheKeys.yearRecap`, `recap:v1:` — bump the version if the `Recap` shape changes). No backend endpoint.
+- `model.ts` (numbers) and `slides.ts` (wording; empty slides left out) are pure and tested. Volume = weight × reps of non-warm-up sets; assistance never counts. Grit isn't in report data, so the recap has none.
+- `RecapHomeCard` shows 1 Dec → 15 Jan (`recapYear`) and reads only the saved recap — never fetch the year's sets on Home. Slides use `colors.share.night` with Inter numbers; the exported story card (`RecapShareCard`, 360×640 via `captureCard`) uses Anton.
+
 **OTA updates + remote app config (`src/features/appConfig/`)** — 2026-11-02:
 - **OTA (expo-updates + EAS Update):** `runtimeVersion` policy `fingerprint`, channels `production` / `preview` / `development` in eas.json. Updates download at launch (`checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`) and on return to the foreground (`ota.ts`, at most every 30 min), and apply at the **next cold start** — never `reloadAsync()` mid-use (it would cut off a workout / Roam screen). Only builds made after 2026-11-02 can receive updates.
 - **Publish only with `npm run update:production -- "message"`** (or `update:preview`; add `--dry-run` via `node scripts/publish-update.js production "msg" --dry-run` to build + check without uploading). Never run bare `eas update`: it bundles with the local `.env`, whose `EXPO_PUBLIC_BACKEND_URL` is `http://localhost:8080`, and eas.json's build-profile `env` does not apply to updates — every installed app would call localhost. The script bundles with `EXPO_NO_DOTENV=1` + the profile env, requires the profile's backend + Supabase URLs in each bundle, then uploads with `--skip-bundler`. The code's own `localhost` fallback is always in the bundle, so never check for its absence.
@@ -220,7 +225,7 @@ PKCE flow, AsyncStorage session persistence, auto-refresh pauses when background
 
 ## Feature modules (`src/features/`)
 
-`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `referrals` · `roam` · `share` · `workouts`
+`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `recap` · `referrals` · `roam` · `share` · `workouts`
 
 ## UI primitives (`src/components/ui/`)
 
