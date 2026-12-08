@@ -1,0 +1,188 @@
+import { activityTitle } from '@/src/features/roam/activityName';
+import { ACTIVITY_LABEL } from '@/src/features/roam/components/ActivityTypeIcon';
+import { formatClock } from '@/src/features/progress/records';
+import type { Post, PostComment, PostLift, PostVisibility, UpdatePostInput } from '@/src/lib/api/posts';
+import type { PendingPostChanges } from './queue';
+
+/** Mirrors backend internal/social (limits in characters). */
+export const MAX_TITLE = 80;
+export const MAX_CAPTION = 2000;
+export const MAX_COMMENT = 500;
+
+/** One tap sends these under a post. Short, warm, a little Hinglish. */
+export const QUICK_REPLIES = ['Strong!', 'Kya baat!', 'Beast mode', 'Inspiring', 'Next time I’m in'];
+
+/** "Asha Rao", else "@asha". */
+export function displayName(a: { name: string | null; username: string }): string {
+  return a.name?.trim() || `@${a.username}`;
+}
+
+/** What the post is of: "Stride", "Ride", "Workout". */
+export function kindLabel(post: Pick<Post, 'kind' | 'roam'>): string {
+  return post.kind === 'roam' && post.roam ? ACTIVITY_LABEL[post.roam.activity_type] : 'Workout';
+}
+
+/** The title shown: the post's own, else the Roam's name / default, else the workout's plan name. */
+export function postTitle(post: Pick<Post, 'title' | 'kind' | 'roam' | 'workout'>): string {
+  if (post.title?.trim()) return post.title.trim();
+  if (post.roam) return activityTitle(post.roam);
+  return post.workout?.name?.trim() || 'Workout';
+}
+
+/** A title worth posting, made from what happened: "Leg day · 2 PRs". */
+export function smartTitle(base: string, prCount: number): string {
+  const name = base.trim() || 'Workout';
+  return prCount > 0 ? `${name} · ${prCount} PR${prCount === 1 ? '' : 's'}`.slice(0, MAX_TITLE) : name.slice(0, MAX_TITLE);
+}
+
+export interface Stat { value: string; label: string }
+
+const km = (m: number) => (m / 1000).toFixed(m >= 100000 ? 0 : m >= 10000 ? 1 : 2);
+const minutes = (sec: number) => {
+  if (sec >= 3600) return formatClock(sec);
+  return sec < 60 ? `${Math.max(0, Math.round(sec))}s` : `${Math.round(sec / 60)}m`;
+};
+
+/** How long ago a post or comment was made. Spelled out: a bare "3m" next to distances reads as metres. */
+export function postAge(iso: string, now = new Date()): string {
+  const sec = Math.max(0, (now.getTime() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return 'just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ago`;
+  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+const tonnes = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
+
+/** The three numbers on a card. */
+export function postStats(post: Pick<Post, 'roam' | 'workout'>): Stat[] {
+  if (post.roam) {
+    const r = post.roam;
+    const ride = r.activity_type === 'cycle';
+    const speed = r.moving_time_sec > 0 ? (r.distance_m / 1000) / (r.moving_time_sec / 3600) : 0;
+    return [
+      { value: `${km(r.distance_m)} km`, label: 'Distance' },
+      ride
+        ? { value: speed ? `${speed.toFixed(1)} km/h` : '—', label: 'Speed' }
+        : { value: r.avg_pace_sec_per_km ? `${formatClock(r.avg_pace_sec_per_km)} /km` : '—', label: 'Pace' },
+      { value: minutes(r.moving_time_sec), label: 'Time' },
+    ];
+  }
+  const w = post.workout;
+  if (!w) return [];
+  return [
+    { value: minutes(w.duration_sec), label: 'Time' },
+    w.volume_kg > 0 ? { value: tonnes(w.volume_kg), label: 'Volume' } : { value: String(w.exercise_count), label: 'Exercises' },
+    { value: String(w.sets), label: 'Sets' },
+  ];
+}
+
+/** The one thing worth shouting about, or null: records first, then Grit, then a big day. */
+export function postHighlight(post: Pick<Post, 'pr_count' | 'roam' | 'workout'>): string | null {
+  if (post.pr_count > 0) return `${post.pr_count} new PR${post.pr_count === 1 ? '' : 's'}`;
+  if (post.workout?.grit) return `${post.workout.grit} Grit`;
+  if (post.roam && post.roam.distance_m >= 21097) return 'Half marathon distance';
+  if (post.roam && post.roam.distance_m >= 10000) return '10K+';
+  if (post.roam?.elevation_gain_m && post.roam.elevation_gain_m >= 200) return `${Math.round(post.roam.elevation_gain_m)} m climbed`;
+  return null;
+}
+
+/** A lift's best set in words: "100 kg × 6", "12 reps · 15 kg help", "1:00", "3.20 km". */
+export function describeLift(l: PostLift): string {
+  switch (l.tracking_type) {
+    case 'assisted_reps':
+      return l.best_assist_kg ? `${l.best_reps} reps · ${l.best_assist_kg} kg help` : `${l.best_reps} reps`;
+    case 'duration':
+      return l.best_duration_sec ? formatClock(l.best_duration_sec) : '—';
+    case 'cardio':
+      if (l.best_distance_m) return `${km(l.best_distance_m)} km`;
+      return l.best_duration_sec ? formatClock(l.best_duration_sec) : '—';
+    case 'weight_distance':
+      return `${l.best_weight_kg ?? 0} kg · ${Math.round(l.best_distance_m ?? 0)} m`;
+    default:
+      return l.best_weight_kg ? `${l.best_weight_kg} kg × ${l.best_reps}` : `${l.best_reps} reps`;
+  }
+}
+
+/** "Asha gave props", "Asha, Ravi and 3 others gave props". */
+export function propsLine(names: string[], total: number): string {
+  if (total <= 0) return 'Be the first to give props';
+  const shown = names.slice(0, 2);
+  const rest = total - shown.length;
+  if (!shown.length) return `${total} ${total === 1 ? 'person' : 'people'} gave props`;
+  if (rest <= 0) return `${shown.join(' and ')} gave props`;
+  return `${shown.join(', ')} and ${rest} other${rest === 1 ? '' : 's'} gave props`;
+}
+
+/** A comment written on this phone and not sent yet looks like a sent one, by its client id. */
+export function pendingComment(postId: string, me: PostComment['author'], c: { clientCommentId: string; body: string }, at: string): PostComment {
+  return { id: c.clientCommentId, post_id: postId, author: me, body: c.body, created_at: at };
+}
+
+/** Applies taps and comments still in the offline queue to a post from the server. */
+export function withPending(post: Post, pending: PendingPostChanges): Post {
+  let next = post;
+  const props = pending.props.get(post.id);
+  if (props != null && props !== post.gave_props) {
+    next = { ...next, gave_props: props, props_count: Math.max(0, next.props_count + (props ? 1 : -1)) };
+  }
+  const deleted = next.preview_comments.filter((c) => pending.deletedComments.has(c.id)).length;
+  const queued = pending.comments.get(post.id)?.length ?? 0;
+  if (deleted || queued) {
+    next = {
+      ...next,
+      comment_count: Math.max(0, next.comment_count - deleted + queued),
+      preview_comments: next.preview_comments.filter((c) => !pending.deletedComments.has(c.id)),
+    };
+  }
+  return next;
+}
+
+/** The newest post's time: the feed is "seen" up to here. */
+export function newestAt(posts: Post[]): string | null {
+  return posts.reduce<string | null>((max, p) => (!max || p.created_at > max ? p.created_at : max), null);
+}
+
+/** Index of the first post the user had already seen, if newer ones sit above it; else -1 (no "caught up" line). */
+export function caughtUpIndex(posts: Post[], seenAt: string | null): number {
+  if (!seenAt) return -1;
+  const i = posts.findIndex((p) => p.created_at <= seenAt);
+  return i > 0 ? i : -1;
+}
+
+/** Friends' posts newer than what the user last saw (for the Home dot). */
+export function hasUnseen(posts: Post[], seenAt: string | null): boolean {
+  return posts.some((p) => !p.mine && (!seenAt || p.created_at > seenAt));
+}
+
+export function postErrorMessage(error: unknown): string {
+  const e = error as { status?: number; code?: string };
+  if (!e?.status) return 'You’re offline. Try again when you’re connected.';
+  switch (e.code) {
+    case 'NOT_FOUND': return 'This post isn’t available any more.';
+    case 'SOURCE_NOT_FOUND': return 'Save it first, then post it.';
+    case 'TITLE_TOO_LONG': return `Keep the title under ${MAX_TITLE} characters.`;
+    case 'CAPTION_TOO_LONG': return `Keep the caption under ${MAX_CAPTION} characters.`;
+    case 'COMMENT_TOO_LONG': return `Keep comments under ${MAX_COMMENT} characters.`;
+    case 'COMMENT_EMPTY': return 'Write something first.';
+  }
+  if (e.status === 429) return 'Slow down a little — try again in a while.';
+  return 'Something went wrong. Try again.';
+}
+
+export interface PostDraft {
+  title: string;
+  caption: string;
+  visibility: PostVisibility;
+  showMap: boolean;
+}
+
+/** Only what changed, so a save never overwrites fields with the same value. */
+export function draftChanges(before: PostDraft, after: PostDraft): UpdatePostInput {
+  const out: UpdatePostInput = {};
+  if (after.title.trim() !== before.title.trim()) out.title = after.title.trim();
+  if (after.caption.trim() !== before.caption.trim()) out.caption = after.caption.trim();
+  if (after.visibility !== before.visibility) out.visibility = after.visibility;
+  if (after.showMap !== before.showMap) out.show_map = after.showMap;
+  return out;
+}

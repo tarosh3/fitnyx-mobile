@@ -1,3 +1,4 @@
+import { POST_MUTATIONS, sendQueuedPostChange } from '@/src/features/feed/sync';
 import { saveMetric } from '@/src/lib/api';
 import { createActivity } from '@/src/lib/api/activities';
 import { createDietLog, deleteDietLog } from '@/src/lib/api/diet';
@@ -25,6 +26,7 @@ import {
   promoteOfflineSession,
   pruneIdMappings,
   resolveId,
+  setIdMapping,
 } from './offlineStore';
 
 export interface SyncResult {
@@ -194,7 +196,9 @@ async function processMutation(mutation: OfflineMutation): Promise<void> {
 
     case 'SAVE_ACTIVITY': {
       // A Roam saved while offline. Idempotent server-side (client_activity_id).
-      await createActivity(payload);
+      // Its list id was `pending-<client id>`: a post queued for it resolves through this.
+      const saved = await createActivity(payload);
+      if (saved?.id && payload?.client_activity_id) await setIdMapping(`pending-${payload.client_activity_id}`, saved.id);
       break;
     }
 
@@ -222,6 +226,10 @@ async function processMutation(mutation: OfflineMutation): Promise<void> {
     }
 
     default:
+      if (POST_MUTATIONS.has(type)) {
+        await sendQueuedPostChange(mutation);
+        break;
+      }
       console.warn(`Unknown offline mutation type: ${type}`);
   }
 }
@@ -358,7 +366,7 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
   const remaining = await getOfflineQueue();
   const referenced = new Set<string>();
   for (const m of remaining) {
-    for (const v of [m.payload?.sessionId, m.payload?.logId, m.payload?.tempId]) {
+    for (const v of [m.payload?.sessionId, m.payload?.logId, m.payload?.tempId, m.payload?.source_id]) {
       if (typeof v === 'string') referenced.add(v);
     }
   }

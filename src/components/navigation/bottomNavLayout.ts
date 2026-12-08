@@ -15,6 +15,8 @@ const hiddenRoutePrefixes = [
   '/pro', '/referrals', '/invite', '/access-expired', '/trophies', '/readiness', '/cardio',
   // Has its own Start bar.
   '/plan',
+  // Comment composer pinned at the bottom.
+  '/post',
 ];
 
 export const isBottomNavRoute = (pathname: string) => {

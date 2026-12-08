@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CompletionHero } from '@/src/components/ui/CompletionHero';
 import { CompletionMetrics } from '@/src/features/completion/CompletionMetrics';
 import { CompletionRewards } from '@/src/features/completion/CompletionRewards';
+import { PostComposerCard } from '@/src/features/feed/ui/PostComposerCard';
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { useRoutines, useWorkoutHistory } from '@/src/features/workouts/hooks';
 import type { ShareCardData } from '@/src/features/share/cardData';
@@ -122,6 +123,8 @@ export function SummaryScreen() {
         </CompletionHero>
 
         <CompletionRewards screen="workout" seed={sessionId} xp={xp} streak={Math.max(1, metrics.streakDays ?? 1)} />
+
+        <PostComposerCard kind="workout" sourceId={sessionId} baseTitle={name} prCount={prLogs.length} />
 
         {prLogs.length ? (
           <View style={[styles.card, { backgroundColor: c.parts.shoulders.bg }]}>

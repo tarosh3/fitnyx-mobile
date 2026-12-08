@@ -63,6 +63,16 @@ export const cacheKeys = {
   arenaBoard: (userId: string, board: string, scope: string, period: string, date: string) => `arena:${userId}:${board}:${scope}:${period}:${date}`,
   // In-app notifications (GET /notifications) — the list and the bell's unread badge.
   notifications: (userId: string) => `notifications:${userId}`,
+  // Posts: the friends feed's first page, one post, its comments; which post a
+  // Roam / workout became (set when posted from this phone); the newest feed
+  // post seen (the "caught up" line); muted user ids (GET /friends/mutes).
+  feed: (userId: string) => `feed:${userId}`,
+  userPosts: (userId: string, authorId: string) => `posts:user:${authorId}:${userId}`,
+  post: (userId: string, postId: string) => `post:${postId}:${userId}`,
+  postComments: (userId: string, postId: string) => `post:comments:${postId}:${userId}`,
+  postForSource: (userId: string, sourceId: string) => `post:source:${sourceId}:${userId}`,
+  feedSeen: (userId: string) => `feed:seen:${userId}`,
+  mutes: (userId: string) => `friends:mutes:${userId}`,
   // Share-card designs published by the backend (GET /share-cards/catalog), per backend.
   shareCardCatalog: (apiBase: string) => `share-card-catalog:v1:${apiBase}`,
   // Remote app config (GET /app-config, public), per backend; Home notices the user closed.

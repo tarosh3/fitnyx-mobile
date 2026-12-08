@@ -5,7 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { Screen } from '@/src/components/ui/Screen';
 import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
+import { useMutes } from '@/src/features/feed/data';
+import { useSocialFeed } from '@/src/features/feed/flag';
+import { postErrorMessage } from '@/src/features/feed/model';
 import { useToast } from '@/src/features/workouts/ui/Toast';
+import { setMuted } from '@/src/lib/api/posts';
 import type { FriendUser, Relationship } from '@/src/lib/api/friends';
 import { spacing } from '@/src/styles/tokens';
 import { applyFriendChange, useFriendRequests, useFriends } from './data';
@@ -29,6 +33,20 @@ export function FriendsScreen() {
   const outgoing = useFriendRequests('outgoing');
   const [menuFor, setMenuFor] = useState<FriendUser | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const social = useSocialFeed();
+  const mutes = useMutes(social);
+
+  const toggleMute = useCallback(async (user: FriendUser) => {
+    const muted = !!mutes.ids?.includes(user.id);
+    setMenuFor(null);
+    try {
+      await setMuted(user.id, !muted);
+      mutes.set(user.id, !muted);
+      toast(muted ? `You’ll see @${user.username}’s posts again` : `@${user.username}’s posts are muted`, 'success');
+    } catch (e) {
+      toast(postErrorMessage(e), 'error');
+    }
+  }, [mutes, toast]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([friends.refresh(), incoming.refresh(), outgoing.refresh()]);
@@ -68,7 +86,8 @@ export function FriendsScreen() {
         )}
       </View>
 
-      <FriendMenu user={menuFor} onClose={() => setMenuFor(null)} onPick={(kind, user) => {
+      <FriendMenu user={menuFor} onClose={() => setMenuFor(null)} muted={!!menuFor && !!mutes.ids?.includes(menuFor.id)}
+        onMuteToggle={social ? toggleMute : undefined} onPick={(kind, user) => {
         setMenuFor(null);
         change(kind, user);
       }} />

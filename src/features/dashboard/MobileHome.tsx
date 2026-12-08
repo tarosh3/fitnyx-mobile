@@ -11,6 +11,7 @@ import { ArenaHomeCard } from '@/src/features/arena/ui/ArenaHomeCard';
 import { TodayGoalsCard } from '@/src/features/goals/ui/TodayGoalsCard';
 import { ReadinessCard } from '@/src/features/readiness/ui/ReadinessCard';
 import { NotificationBell } from '@/src/features/notifications/ui/NotificationBell';
+import { FeedButton, FriendsFeedStrip, useHomeFeed } from '@/src/features/feed/ui/HomeFeed';
 import { useActivityData } from '@/src/hooks/useActivityData';
 import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
@@ -50,6 +51,7 @@ export function MobileHome({ user, avatarUrl, userProfile }: MobileHomeProps) {
   const palette = useThemeColors();
   const insets = useSafeAreaInsets();
   const metrics = useRetentionMetrics(user.id);
+  const homeFeed = useHomeFeed();
   const activity = useActivityData(metrics.sessions);
   const recentTraining = getRecentTraining(metrics.sessions);
   const [refreshing, setRefreshing] = useState(false);
@@ -139,6 +141,7 @@ export function MobileHome({ user, avatarUrl, userProfile }: MobileHomeProps) {
             <Text style={styles.greeting}>{greeting},</Text>
             <Text accessibilityRole="header" style={styles.name} numberOfLines={2}>{userName}</Text>
           </View>
+          {homeFeed.on ? <FeedButton unseen={homeFeed.unseen} /> : null}
           <NotificationBell />
           <Pressable
             testID="home-profile"
@@ -250,6 +253,7 @@ export function MobileHome({ user, avatarUrl, userProfile }: MobileHomeProps) {
             )}
           </>
         )}
+        <FriendsFeedStrip posts={homeFeed.posts} />
         <ArenaHomeCard />
         </View>
       </View>

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { RoamCompletionHero } from '@/src/features/roam/components/RoamCompletionHero';
 import { CompletionRewards } from '@/src/features/completion/CompletionRewards';
+import { PostComposerCard } from '@/src/features/feed/ui/PostComposerCard';
 import { BottomBar, Button as FooterButton } from '@/src/features/workouts/ui/Chrome';
 import { type } from '@/src/styles/tokens';
 import { Button } from '@/src/components/ui/Button';
@@ -193,6 +194,7 @@ export default function RoamDetailScreen() {
           }
         />
         <CompletionRewards screen="roam" seed={activity.id} xp={activity.xp} eligible={activity.xp_eligible} />
+        <PostComposerCard kind="roam" sourceId={activity.id} baseTitle={activityTitle(activity)} />
         {race ? (
           <RaceResultCard ghost={{ title: race.ghostTitle, startedAt: race.ghostStartedAt }} ghostDistanceM={race.ghostDistanceM}
             myDistanceM={activity.distance_m} state={race.state} />
