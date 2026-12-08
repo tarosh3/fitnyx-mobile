@@ -17,6 +17,8 @@ const hiddenRoutePrefixes = [
   '/plan',
   // Comment composer pinned at the bottom.
   '/post',
+  // Full-screen story.
+  '/recap',
 ];
 
 export const isBottomNavRoute = (pathname: string) => {

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppNoticeCard } from '@/src/features/appConfig/ui/AppNoticeCard';
 import { ArenaHomeCard } from '@/src/features/arena/ui/ArenaHomeCard';
+import { RecapHomeCard } from '@/src/features/recap/ui/RecapHomeCard';
 import { TodayGoalsCard } from '@/src/features/goals/ui/TodayGoalsCard';
 import { ReadinessCard } from '@/src/features/readiness/ui/ReadinessCard';
 import { NotificationBell } from '@/src/features/notifications/ui/NotificationBell';
@@ -172,6 +173,8 @@ export function MobileHome({ user, avatarUrl, userProfile }: MobileHomeProps) {
         {/* Roam + Nutrition have no other way in, so they lead; a workout already running stays first. */}
         {metrics.activeSession ? <Entrance>{workoutSection}</Entrance> : null}
         <Entrance delay={30}><HomeEntryTiles /></Entrance>
+        {/* Seasonal (December to mid-January); renders nothing otherwise, so no Entrance wrapper. */}
+        <RecapHomeCard />
         {metrics.activeSession ? null : <Entrance delay={60}>{workoutSection}</Entrance>}
         {metrics.activeSession ? null : <Entrance delay={65}><TodayPickCard testID="home-today-pick" /></Entrance>}
         {/* Not in Entrance: it renders nothing without a program, and an empty wrapper keeps a gap. */}
