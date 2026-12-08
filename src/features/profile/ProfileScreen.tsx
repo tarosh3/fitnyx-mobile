@@ -8,6 +8,7 @@ import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { bottomNavClearance } from '@/src/components/navigation/bottomNavLayout';
 import { ArenaButton } from '@/src/features/arena/ui/ArenaButton';
 import { FriendsButton } from '@/src/features/friends/ui/FriendsButton';
+import { YourPostsButton } from '@/src/features/feed/ui/YourPostsButton';
 import { useFitnessProfile, useProgressSummary } from '@/src/features/progress/data';
 import { badgesFor, effortName, formatClock, formatKg } from '@/src/features/progress/records';
 import { useRoamActivities } from '@/src/features/roam/useRoamActivities';
@@ -96,6 +97,7 @@ export function ProfileScreen() {
         </View>
 
         <View style={[styles.social, wideText && { flexDirection: 'column' }]}><FriendsButton compact={width < 360 || wideText} /><ArenaButton /></View>
+        <YourPostsButton />
 
         {failed ? <View style={[styles.status, { backgroundColor: c.surface, borderColor: c.border }]}>
           <Text accessibilityLiveRegion="polite" style={[styles.body, styles.flex, { color: c.mutedText }]}>Some progress is unavailable right now.</Text>

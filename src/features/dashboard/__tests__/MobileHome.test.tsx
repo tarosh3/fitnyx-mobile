@@ -70,6 +70,7 @@ jest.mock('@/src/features/program/AdaptiveProgramCard', () => ({ AdaptiveProgram
 jest.mock('@/src/features/appConfig/ui/AppNoticeCard', () => ({ AppNoticeCard: () => null }));
 jest.mock('@/src/features/readiness/ui/ReadinessCard', () => ({ ReadinessCard: () => null }));
 jest.mock('@/src/features/notifications/ui/NotificationBell', () => ({ NotificationBell: () => null }));
+jest.mock('@/src/features/feed/ui/HomeFeed', () => ({ useHomeFeed: () => ({ on: false, posts: null, unseen: false }), FeedButton: () => null, FriendsFeedStrip: () => null }));
 jest.mock('../components/ActivityHeatmap', () => ({
   ActivityHeatmap: () => require('react').createElement(require('react-native').View, { testID: 'history-heatmap' }),
 }));

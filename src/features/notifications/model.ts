@@ -3,6 +3,7 @@ import type { ArenaBoardKind } from '@/src/lib/api/arena';
 import type { AppNotification } from '@/src/lib/api/notifications';
 
 const who = (n: AppNotification) => n.actor.name?.trim() || `@${n.actor.username}`;
+const postKind = (n: AppNotification) => (n.data.post_kind === 'roam' ? 'Roam' : 'workout');
 
 /** The line shown for a notification. */
 export function notificationText(n: AppNotification): string {
@@ -15,6 +16,8 @@ export function notificationText(n: AppNotification): string {
     }
     case 'referral_joined': return `${who(n)} used your referral code. Once they're active on 10 days, you earn a Spark`;
     case 'referral_qualified': return `${who(n)} has been active on 10 days: you earned a Spark`;
+    case 'post_props': return `${who(n)} gave props to your ${postKind(n)}`;
+    case 'post_comment': return `${who(n)} commented on your ${postKind(n)}`;
     default: return 'Something new in FitNyx';
   }
 }
@@ -27,6 +30,8 @@ export function notificationTarget(n: AppNotification): string {
     case 'overtaken': return `/arena?board=${n.data.board ?? 'grit'}`;
     case 'referral_joined':
     case 'referral_qualified': return '/referrals';
+    case 'post_props':
+    case 'post_comment': return n.data.post_id ? `/post/${n.data.post_id}` : '/feed';
     default: return '/notifications';
   }
 }

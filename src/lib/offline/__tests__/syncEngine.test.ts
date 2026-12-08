@@ -20,6 +20,7 @@ jest.mock('@/src/lib/offline/offlineStore', () => {
     resolveId: async (id: string) => (id.startsWith('offline-') ? (await getIdMapping(id)) ?? id : id),
     isOfflineId: (id: string) => id.startsWith('offline-'),
     promoteOfflineSession: jest.fn(),
+    setIdMapping: jest.fn(async () => {}),
     promoteOfflineLog: jest.fn(),
     deleteOfflineLog: jest.fn(),
     pruneIdMappings: jest.fn(async () => {}),
@@ -201,6 +202,14 @@ describe('processOfflineQueue — SAVE_ACTIVITY', () => {
 
     expect(mockCreateActivity).toHaveBeenCalledWith(payload);
     expect(mockQueue).toHaveLength(0);
+  });
+
+  it('maps the Roam\'s pending list id to its server id, so a post queued for it can follow', async () => {
+    mockQueue.push({ id: 'r', type: 'SAVE_ACTIVITY', payload: { client_activity_id: 'c2', activity_type: 'walk', points: [] }, timestamp: Date.now() });
+
+    await processOfflineQueue();
+
+    expect(jest.requireMock('@/src/lib/offline/offlineStore').setIdMapping).toHaveBeenCalledWith('pending-c2', 'act-1');
   });
 });
 

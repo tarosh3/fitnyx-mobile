@@ -17,6 +17,15 @@ describe('notifications model', () => {
     expect(notificationTarget(passed)).toBe('/arena?board=stride');
   });
 
+  it('words props and comments on a post and opens it', () => {
+    const props = note({ kind: 'post_props', data: { post_id: 'p1', post_kind: 'roam' } });
+    expect(notificationText(props)).toBe('Kapil Sharma gave props to your Roam');
+    expect(notificationTarget(props)).toBe('/post/p1');
+    const comment = note({ kind: 'post_comment', data: { post_id: 'p2', post_kind: 'workout', comment_id: 'c1' } });
+    expect(notificationText(comment)).toBe('Kapil Sharma commented on your workout');
+    expect(notificationTarget(comment)).toBe('/post/p2');
+  });
+
   it('labels how long ago', () => {
     const now = new Date('2026-10-22T12:00:00Z');
     expect(sinceLabel('2026-10-22T11:59:30Z', now)).toBe('now');

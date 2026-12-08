@@ -3,14 +3,16 @@ import type { FriendUser } from '@/src/lib/api/friends';
 
 // Mirrors backend internal/handlers/notification_handler.go.
 
-export type NotificationKind = 'friend_request' | 'friend_accepted' | 'overtaken' | 'referral_joined' | 'referral_qualified';
+export type NotificationKind =
+  | 'friend_request' | 'friend_accepted' | 'overtaken' | 'referral_joined' | 'referral_qualified'
+  | 'post_props' | 'post_comment';
 
 export interface AppNotification {
   id: string;
   kind: NotificationKind;
   /** A friend, or someone who sent a request — so `name` is set when they have one. */
   actor: FriendUser;
-  /** overtaken: { board: 'grit' | 'stride' | 'ride', period: 'w<monday>' }. */
+  /** overtaken: { board: 'grit' | 'stride' | 'ride', period: 'w<monday>' }. post_props / post_comment: { post_id, post_kind, comment_id? }. */
   data: Record<string, string>;
   created_at: string;
   read: boolean;

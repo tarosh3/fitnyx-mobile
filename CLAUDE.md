@@ -197,6 +197,13 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - Opening the list marks read whenever unread ones appear (cached copy, then the focus refresh) and **reloads after the server confirms** — the focus GET can still be in flight with the old count. Rows that arrived unread stay tinted while open.
 - No remote push yet: `@react-native-firebase/app` is installed but there is no messaging module, no Android `google-services.json`, no APNs entitlement (free Apple accounts can't use push).
 
+**Posts + feed (`src/features/feed/`, routes `app/feed.tsx`, `app/post/[id].tsx`; backend `/feed`, `/posts`, `internal/social`)** — 2026-12-09, remote flag `social_feed` (`useSocialFeed`: on in dev, **off in store builds until the backend with `migration_posts.sql` is live** — an older backend 404s `/feed`):
+- Nothing is posted on its own: "Post to your feed" (`PostComposerCard`) under a Roam's page and the workout summary; title prefilled by `smartTitle` ("Leg day · 2 PRs"), Friends / Only me, Show map for Roams. One post per Roam / workout (409 `ALREADY_POSTED` returns the existing post).
+- Props (the like) and comments are **optimistic and work offline**: `queue.ts` (`CREATE_POST` / `SET_PROPS` / `ADD_COMMENT` / `DELETE_COMMENT`, all idempotent server-side via client ids or PUT/DELETE), sent by the sync engine through `sync.ts`. A post of a Roam still uploading (`pending-<client id>`) or a workout started offline waits ("Source not yet synced") until `resolveId` gives the server id — SAVE_ACTIVITY maps `pending-…` → server id for this. Screens apply queued changes with `withPending`.
+- One post can be on screen twice (feed + page): changes travel by `emitPostChange`, never a refetch. ⋯ (`PostMenu`) does every step in one sheet (edit, delete, mute, report) with inline errors — toasts hide under a Modal.
+- Routes are trimmed **server-side** (`social.TrimRoute`, 200 m off both ends, also for the author); the card draws them with `RouteLine` (SVG, no tiles). Mute lives on Friends (`FriendMenu` → Mute posts). Notifications `post_props` / `post_comment` open `/post/<id>`.
+- Home: `FeedButton` in the header (dot = friends posted since the last look, `cacheKeys.feedSeen`) + `FriendsFeedStrip`; profile: "Your posts" (`/feed?user_id=me`). Feed screen tests stub `@/src/lib/api/posts` with a Proxy.
+
 **OTA updates + remote app config (`src/features/appConfig/`)** — 2026-11-02:
 - **OTA (expo-updates + EAS Update):** `runtimeVersion` policy `fingerprint`, channels `production` / `preview` / `development` in eas.json. Updates download at launch (`checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`) and on return to the foreground (`ota.ts`, at most every 30 min), and apply at the **next cold start** — never `reloadAsync()` mid-use (it would cut off a workout / Roam screen). Only builds made after 2026-11-02 can receive updates.
 - **Publish only with `npm run update:production -- "message"`** (or `update:preview`; add `--dry-run` via `node scripts/publish-update.js production "msg" --dry-run` to build + check without uploading). Never run bare `eas update`: it bundles with the local `.env`, whose `EXPO_PUBLIC_BACKEND_URL` is `http://localhost:8080`, and eas.json's build-profile `env` does not apply to updates — every installed app would call localhost. The script bundles with `EXPO_NO_DOTENV=1` + the profile env, requires the profile's backend + Supabase URLs in each bundle, then uploads with `--skip-bundler`. The code's own `localhost` fallback is always in the bundle, so never check for its absence.
@@ -220,7 +227,7 @@ PKCE flow, AsyncStorage session persistence, auto-refresh pauses when background
 
 ## Feature modules (`src/features/`)
 
-`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `referrals` · `roam` · `share` · `workouts`
+`appConfig` · `arena` · `auth` · `cardio` · `dashboard` · `diet` · `feed` · `friends` · `goals` · `notifications` · `onboarding` · `plan` · `pro` · `profile` · `progress` · `referrals` · `roam` · `share` · `workouts`
 
 ## UI primitives (`src/components/ui/`)
 

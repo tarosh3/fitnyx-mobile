@@ -1,0 +1,139 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import React from 'react';
+
+import type { Post } from '@/src/lib/api/posts';
+
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
+const mockApi = {
+  getFeed: jest.fn(),
+  getUserPosts: jest.fn(),
+  getPost: jest.fn(),
+  getComments: jest.fn(),
+  addComment: jest.fn(),
+  setPostProps: jest.fn(),
+  deletePost: jest.fn(),
+  reportContent: jest.fn(),
+  getFriends: jest.fn(),
+};
+
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: jest.fn() }),
+    usePathname: () => '/feed',
+    useLocalSearchParams: () => mockParams,
+    useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
+  };
+});
+jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }));
+jest.mock('@/src/providers/AuthProvider', () => ({
+  useAuth: () => ({ user: { id: 'me' }, userProfile: { username: 'tarosh', first_name: 'Tarosh', avatar_url: '' } }),
+}));
+jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@/src/lib/haptics', () => ({ haptic: { light: jest.fn(), medium: jest.fn(), success: jest.fn() } }));
+jest.mock('@/src/features/workouts/ui/Toast', () => ({ useToast: () => jest.fn() }));
+jest.mock('@/src/lib/offline/syncEngine', () => ({ onOfflineSync: () => () => undefined }));
+jest.mock('@/src/lib/cache/indexeddb', () => ({
+  getOfflineQueue: async () => [],
+  addToOfflineQueue: jest.fn(async () => undefined),
+  updateOfflineQueue: jest.fn(async () => undefined),
+}));
+jest.mock('@/src/lib/cache', () => ({
+  cacheKeys: new Proxy({}, { get: (_t, name) => (...a: string[]) => `${String(name)}:${a.join(':')}` }),
+  cacheTTL: { LONG: 1800000 },
+  cacheGetStale: () => Promise.resolve(null),
+  cacheGet: () => Promise.resolve(null),
+  cacheSet: () => Promise.resolve(),
+}));
+jest.mock('@/src/lib/api', () => ({ isAuthError: () => false }));
+jest.mock('@/src/lib/api/friends', () => ({ getFriends: () => mockApi.getFriends() }));
+jest.mock('@/src/lib/api/posts', () => new Proxy({}, { get: (_t, name) => (...a: unknown[]) => (mockApi as Record<string, jest.Mock>)[String(name)]?.(...a) }));
+
+import { FeedScreen } from '../FeedScreen';
+import { PostScreen } from '../PostScreen';
+
+const author = { id: 'u2', username: 'asha', name: 'Asha Rao', avatar_url: '' };
+const post = (over: Partial<Post> = {}): Post => ({
+  id: 'p1', kind: 'workout', author, mine: false, source_id: 's1', title: null, caption: 'Squats felt light', visibility: 'friends', show_map: true,
+  pr_count: 2, props_count: 1, comment_count: 0, gave_props: false, created_at: new Date().toISOString(),
+  workout: { name: 'Leg day', started_at: new Date().toISOString(), duration_sec: 3600, volume_kg: 5400, sets: 18, exercise_count: 6, grit: 80,
+    top: [{ name: 'Back Squat', tracking_type: 'weight_reps', sets: 4, best_weight_kg: 100, best_reps: 6, best_assist_kg: null, best_duration_sec: null, best_distance_m: null }] },
+  preview_comments: [],
+  ...over,
+});
+
+beforeEach(() => {
+  mockParams = {};
+  Object.values(mockApi).forEach((f) => f.mockReset());
+  mockPush.mockReset();
+});
+
+describe('Feed', () => {
+  it('shows friends’ posts, gives props, and opens a post', async () => {
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    mockApi.setPostProps.mockResolvedValue({ gave_props: true, props_count: 2 });
+    render(<FeedScreen />);
+    expect(await screen.findByText('Leg day')).toBeOnTheScreen();
+    expect(screen.getByText('2 new PRs')).toBeOnTheScreen();
+    expect(screen.getByText('100 kg × 6')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('post-props-p1'));
+    await waitFor(() => expect(mockApi.setPostProps).toHaveBeenCalledWith('p1', true));
+    expect(await screen.findByText('2 Props')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('post-comment-p1'));
+    expect(mockPush).toHaveBeenCalledWith('/post/p1?comment=1');
+  });
+
+  it('sends a user without friends to Find friends', async () => {
+    mockApi.getFeed.mockResolvedValue({ data: [], next_cursor: null });
+    mockApi.getFriends.mockResolvedValue({ friends: [], incoming_count: 0 });
+    render(<FeedScreen />);
+    fireEvent.press(await screen.findByTestId('feed-find-friends'));
+    expect(mockPush).toHaveBeenCalledWith('/friends?tab=find');
+  });
+
+  it('lists your own posts with ?user_id=me', async () => {
+    mockParams = { user_id: 'me' };
+    mockApi.getUserPosts.mockResolvedValue({ data: [post({ mine: true, author: { ...author, id: 'me' } })], next_cursor: null });
+    render(<FeedScreen />);
+    expect(await screen.findByText('Your posts')).toBeOnTheScreen();
+    expect(mockApi.getUserPosts).toHaveBeenCalledWith('me', null);
+    expect(screen.getByText('You')).toBeOnTheScreen();
+  });
+
+  it('reports a post from its menu and hides it', async () => {
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    mockApi.reportContent.mockResolvedValue(undefined);
+    render(<FeedScreen />);
+    fireEvent.press(await screen.findByTestId('post-menu-p1'));
+    fireEvent.press(screen.getByTestId('post-menu-report'));
+    fireEvent.press(screen.getByTestId('post-report-spam'));
+    await waitFor(() => expect(mockApi.reportContent).toHaveBeenCalledWith({ post_id: 'p1', comment_id: undefined, reason: 'spam' }));
+    expect(await screen.findByText('Thanks for telling us')).toBeOnTheScreen();
+    expect(screen.queryByTestId('post-p1')).not.toBeOnTheScreen();
+  });
+});
+
+describe('Post page', () => {
+  it('shows comments and sends a quick reply', async () => {
+    mockParams = { id: 'p1' };
+    mockApi.getPost.mockResolvedValue(post());
+    mockApi.getComments.mockResolvedValue({ data: [{ id: 'c1', post_id: 'p1', author, body: 'Beast!', created_at: new Date().toISOString() }], next_cursor: null });
+    mockApi.addComment.mockImplementation(async (_p: string, id: string, body: string) => ({ id: 'srv', post_id: 'p1', author: { ...author, id: 'me' }, body, created_at: new Date().toISOString(), client: id }));
+    render(<PostScreen />);
+    expect(await screen.findByText('Beast!')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('quick-reply-Kya baat!'));
+    await waitFor(() => expect(mockApi.addComment).toHaveBeenCalledWith('p1', expect.any(String), 'Kya baat!'));
+    expect(await screen.findByText('Kya baat!', { exact: true, includeHiddenElements: false })).toBeOnTheScreen();
+  });
+
+  it('says so when the post is gone', async () => {
+    mockParams = { id: 'p9' };
+    mockApi.getPost.mockRejectedValue(Object.assign(new Error('nf'), { status: 404 }));
+    mockApi.getComments.mockResolvedValue({ data: [], next_cursor: null });
+    render(<PostScreen />);
+    expect(await screen.findByTestId('post-gone')).toBeOnTheScreen();
+  });
+});
