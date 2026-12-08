@@ -45,7 +45,7 @@ export function RecapScreen() {
     setSharing(true);
     try {
       const uri = await captureCard(cardRef, 'story');
-      await shareCardImage(uri, `My ${year} in FitNyx`);
+      await shareCardImage(uri, `${year} recap`);
     } catch (e) {
       toast((e as Error).message || 'Couldn’t share the card', 'error');
     } finally {

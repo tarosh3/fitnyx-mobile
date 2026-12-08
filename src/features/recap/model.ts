@@ -1,5 +1,6 @@
 import type { ProgressDay } from '@/src/lib/api/progress';
 import type { ReportData, ReportRoam, ReportSession } from '@/src/lib/api/reports';
+import { partLabel, partOfMuscle } from '@/src/features/workouts/model';
 
 // The year recap ("Your 2026 in FitNyx"), worked out on the phone from one
 // GET /reports/data read (every workout set and Roam of the year) plus
@@ -35,7 +36,8 @@ export interface Recap {
   favouriteExercise: { name: string; sets: number } | null;
   /** Up to three exercises, each by its heaviest working set (weight × reps exercises only). */
   heaviest: RecapLift[];
-  topMuscle: string | null;
+  /** Body part with the most working sets ("Arms"), never a raw muscle name like "outer bicep". */
+  topPart: string | null;
   roams: number;
   /** Run + walk metres (the app's "Stride"). */
   strideM: number;
@@ -121,14 +123,15 @@ export function buildRecap(year: number, to: string, data: Pick<ReportData, 'ses
   let prs = 0;
   const setsBy = new Map<string, number>();
   const heaviestBy = new Map<string, RecapLift>();
-  const muscles: string[] = [];
+  const parts: string[] = [];
   for (const s of sessions) {
     for (const set of s.sets.filter(working)) {
       sets++;
       if (set.is_pr) prs++;
       const ex = data.exercises[set.exercise_uuid];
       setsBy.set(set.exercise_uuid, (setsBy.get(set.exercise_uuid) ?? 0) + 1);
-      if (ex?.primary_muscles?.[0]) muscles.push(ex.primary_muscles[0]);
+      const part = (ex?.primary_muscles ?? []).map(partOfMuscle).find((x) => x && x !== 'cardio');
+      if (part) parts.push(partLabel(part));
       const kg = set.weight_kg ?? 0;
       if (kg > 0 && set.reps > 0) {
         volumeKg += kg * set.reps;
@@ -164,7 +167,7 @@ export function buildRecap(year: number, to: string, data: Pick<ReportData, 'ses
     prs,
     favouriteExercise: fav && data.exercises[fav[0]] ? { name: data.exercises[fav[0]].title, sets: fav[1] } : null,
     heaviest: [...heaviestBy.values()].sort((a, b) => b.weightKg - a.weightKg).slice(0, 3),
-    topMuscle: mostCommon(muscles),
+    topPart: mostCommon(parts),
     roams: roams.length,
     strideM: roams.filter((r) => r.type !== 'cycle').reduce((t, r) => t + r.distance_m, 0),
     rideM: roams.filter((r) => r.type === 'cycle').reduce((t, r) => t + r.distance_m, 0),

@@ -59,7 +59,7 @@ it('steps through the year and shares the summary card', async () => {
   fireEvent.press(screen.getByTestId('recap-next')); // habits
   fireEvent.press(screen.getByTestId('recap-next')); // summary
   fireEvent.press(screen.getByTestId('recap-share'));
-  await waitFor(() => expect(mockShare).toHaveBeenCalledWith('file:///card.png', 'My 2026 in FitNyx'));
+  await waitFor(() => expect(mockShare).toHaveBeenCalledWith('file:///card.png', '2026 recap'));
 });
 
 it('asks for a connection when the year can’t load the first time', async () => {

@@ -67,7 +67,16 @@ describe('buildRecap', () => {
   it('finds the heaviest set per lift, the go-to exercise and muscle', () => {
     expect(r.heaviest).toEqual([{ name: 'Back Squat', weightKg: 100, reps: 6 }, { name: 'Bench Press', weightKg: 70, reps: 5 }]);
     expect(r.favouriteExercise).toEqual({ name: 'Bench Press', sets: 3 });
-    expect(r.topMuscle).toBe('Chest');
+    expect(r.topPart).toBe('Chest');
+  });
+
+  it('names a body part, never a raw muscle name', () => {
+    const curls: typeof data = {
+      sessions: [{ id: 'd', name: 'Arms', date: '2026-04-01', started_at: local('2026-04-01', 9), duration_sec: 1800, sets: [set('cu', 20, 10), set('cu', 20, 10)] }],
+      roams: [],
+      exercises: { cu: { title: 'Band Deep Curl', tracking_type: 'weight_reps', primary_muscles: ['outer bicep'] } },
+    };
+    expect(buildRecap(2026, '2026-12-09', curls, []).topPart).toBe('Arms');
   });
 
   it('adds up Roams by kind and keeps the longest', () => {

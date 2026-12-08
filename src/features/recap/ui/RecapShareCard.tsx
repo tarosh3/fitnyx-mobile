@@ -17,7 +17,9 @@ export const RecapShareCard = forwardRef<View, { recap: Recap; name: string }>((
       <View style={styles.middle}>
         <Text style={[styles.kicker, { color: p.accent }]}>{name ? `${name.toUpperCase()}’S ${recap.year}` : `MY ${recap.year}`}</Text>
         {/* Anton fills its line box: the label above needs a gap or it touches the digits. */}
-        <Text style={[styles.hero, { color: p.text }]} numberOfLines={1} adjustsFontSizeToFit>{num(recap.activeDays)}</Text>
+        {/* No adjustsFontSizeToFit: Anton's glyphs are taller than this line height, so iOS shrank "36" to a few points.
+            At most 366 (three digits, ~225 of 308 pt) always fits. */}
+        <Text style={[styles.hero, { color: p.text }]} numberOfLines={1}>{num(recap.activeDays)}</Text>
         <Text style={[styles.heroLabel, { color: p.text }]}>ACTIVE DAYS</Text>
       </View>
       <View style={styles.grid}>

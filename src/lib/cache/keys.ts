@@ -41,7 +41,7 @@ export const cacheKeys = {
   progressStrength: (userId: string, from: string, to: string) => `progress:strength:${userId}:${from}:${to}`,
   progressSummary: (userId: string) => `progress:summary:${userId}`,
   // The year recap, worked out on the phone from the year's report data (v1 = recap/model.ts shape).
-  yearRecap: (userId: string, year: number) => `recap:v1:${userId}:${year}`,
+  yearRecap: (userId: string, year: number) => `recap:v2:${userId}:${year}`,
   // Plan from the onboarding answers (GET /plan) and the Home "plan ready" card's dismissal.
   plan: (userId: string) => `plan:${userId}`,
   planIntroDismissed: (userId: string) => `plan:intro-dismissed:${userId}`,

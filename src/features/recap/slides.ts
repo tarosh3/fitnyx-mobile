@@ -99,7 +99,7 @@ export function recapSlides(r: Recap): RecapSlide[] {
   if (r.sets > 0 && (r.prs > 0 || r.heaviest.length || r.favouriteExercise)) {
     const lines = r.heaviest.map((l) => `${l.name} · ${l.weightKg} kg × ${l.reps}`);
     if (r.favouriteExercise) lines.push(`Your go-to: ${r.favouriteExercise.name}, ${plural(r.favouriteExercise.sets, 'set')}`);
-    if (r.topMuscle) lines.push(`Most trained: ${r.topMuscle.toLowerCase()}`);
+    if (r.topPart) lines.push(`Most trained: ${r.topPart.toLowerCase()}`);
     slides.push({
       id: 'strength', kicker: 'STRONGER',
       hero: r.prs > 0 ? { value: num(r.prs), label: r.prs === 1 ? 'personal record' : 'personal records' }

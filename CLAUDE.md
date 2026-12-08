@@ -198,9 +198,11 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - No remote push yet: `@react-native-firebase/app` is installed but there is no messaging module, no Android `google-services.json`, no APNs entitlement (free Apple accounts can't use push).
 
 **Year recap (`src/features/recap/`, route `app/recap.tsx?year=`)** — 2026-12-09, remote flag `year_recap` (default on):
-- Worked out **on the phone** from one `GET /reports/data` (1 Jan → today, or → 31 Dec once over; the backend allows 366 days) plus `/progress/daily` for kcal; only the small result is saved (`cacheKeys.yearRecap`, `recap:v1:` — bump the version if the `Recap` shape changes). No backend endpoint.
+- Worked out **on the phone** from one `GET /reports/data` (1 Jan → today, or → 31 Dec once over; the backend allows 366 days) plus `/progress/daily` for kcal; only the small result is saved (`cacheKeys.yearRecap`, `recap:v2:` — bump the version if the `Recap` shape changes). No backend endpoint.
 - `model.ts` (numbers) and `slides.ts` (wording; empty slides left out) are pure and tested. Volume = weight × reps of non-warm-up sets; assistance never counts. Grit isn't in report data, so the recap has none.
 - `RecapHomeCard` shows 1 Dec → 15 Jan (`recapYear`) and reads only the saved recap — never fetch the year's sets on Home. Slides use `colors.share.night` with Inter numbers; the exported story card (`RecapShareCard`, 360×640 via `captureCard`) uses Anton.
+- Never put `adjustsFontSizeToFit` on Anton text in a card: Anton's line box is ~1.5× its size, so with a smaller `lineHeight` iOS shrinks it to a fraction (the share card's 150 pt day count drew ~40 pt, found 2026-12-09). Size it to fit the widest value instead.
+- "Most trained" is a body part (`partOfMuscle` → `partLabel` from `workouts/model.ts`), never a raw `primary_muscles` name (it said "outer bicep").
 
 **OTA updates + remote app config (`src/features/appConfig/`)** — 2026-11-02:
 - **OTA (expo-updates + EAS Update):** `runtimeVersion` policy `fingerprint`, channels `production` / `preview` / `development` in eas.json. Updates download at launch (`checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`) and on return to the foreground (`ota.ts`, at most every 30 min), and apply at the **next cold start** — never `reloadAsync()` mid-use (it would cut off a workout / Roam screen). Only builds made after 2026-11-02 can receive updates.
