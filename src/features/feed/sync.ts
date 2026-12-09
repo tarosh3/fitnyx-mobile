@@ -40,6 +40,8 @@ export async function sendQueuedPostChange(m: OfflineMutation): Promise<void> {
   } catch (error) {
     const e = error as { status?: number; code?: string };
     if (m.type !== CREATE_POST && e.status === 404) return;
+    // The same text was already posted under another id: drop it, or it would go through once the window passes.
+    if (e.code === 'COMMENT_REPEAT') return;
     throw error;
   }
 }

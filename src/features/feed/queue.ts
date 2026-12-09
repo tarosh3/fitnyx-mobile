@@ -29,6 +29,14 @@ function isTransient(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
+/**
+ * The server refused for going too fast (too many posts / comments, or the same
+ * comment again). Say so now: a queued copy would quietly send it later anyway.
+ */
+function isRateLimited(error: unknown): boolean {
+  return (error as { status?: number }).status === 429;
+}
+
 /** No HTTP status (never reached the server) or a retryable one. */
 export function shouldQueue(error: unknown): boolean {
   if (isAuthError(error)) return false;
@@ -63,7 +71,7 @@ export async function publishPost(input: QueuedPost): Promise<PublishResult> {
       if (e.status === 409 && e.code === 'ALREADY_POSTED' && e.data?.post) return { status: 'exists', post: e.data.post };
       // A workout whose finish is still queued isn't postable yet: wait behind it.
       const waiting = e.code === 'SOURCE_NOT_FOUND' && (await sourceStillQueued(input.source_id, input.source_id));
-      if (!waiting && !shouldQueue(error)) throw error;
+      if (!waiting && (isRateLimited(error) || !shouldQueue(error))) throw error;
     }
   }
   await addToOfflineQueue({ type: CREATE_POST, payload: input });
@@ -88,7 +96,7 @@ export async function sendComment(postId: string, clientCommentId: string, body:
   try {
     return await addComment(postId, clientCommentId, body);
   } catch (error) {
-    if (!shouldQueue(error)) throw error;
+    if (isRateLimited(error) || !shouldQueue(error)) throw error;
     await addToOfflineQueue({ type: ADD_COMMENT, payload: { postId, clientCommentId, body } });
     return null;
   }

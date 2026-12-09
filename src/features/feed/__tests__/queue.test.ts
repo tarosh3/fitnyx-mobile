@@ -138,3 +138,21 @@ describe('sendQueuedPostChange', () => {
     await expect(sendQueuedPostChange({ id: 'x', type: 'SET_PROPS', payload: { postId: 'p1', on: true }, timestamp: 1 })).resolves.toBeUndefined();
   });
 });
+
+describe('spam limits', () => {
+  it('says "slow down" at once instead of queuing a rate-limited comment or post', async () => {
+    mockApi.addComment.mockRejectedValue(http(429, 'COMMENT_REPEAT'));
+    await expect(sendComment('p1', 'cc1', 'Strong!')).rejects.toMatchObject({ status: 429 });
+    mockApi.createPost.mockRejectedValue(http(429));
+    await expect(publishPost(input('s1'))).rejects.toMatchObject({ status: 429 });
+    expect(mockQueue).toHaveLength(0);
+  });
+
+  it('drops a queued comment the server calls a repeat, keeps one that was only rate-limited', async () => {
+    const comment = { id: 'q1', timestamp: 0, type: 'ADD_COMMENT', payload: { postId: 'p1', clientCommentId: 'cc1', body: 'Strong!' } } as OfflineMutation;
+    mockApi.addComment.mockRejectedValueOnce(http(429, 'COMMENT_REPEAT'));
+    await expect(sendQueuedPostChange(comment)).resolves.toBeUndefined();
+    mockApi.addComment.mockRejectedValueOnce(http(429));
+    await expect(sendQueuedPostChange(comment)).rejects.toMatchObject({ status: 429 });
+  });
+});
