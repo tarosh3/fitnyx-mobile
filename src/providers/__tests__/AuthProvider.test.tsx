@@ -9,6 +9,7 @@ jest.mock('@/src/lib/api/auth', () => ({
   getSessionId: () => mockGetSessionId(),
   registerSession: () => mockRegisterSession(),
   clearSessionId: jest.fn(async () => {}),
+  endBackendSession: jest.fn(async () => {}),
 }));
 jest.mock('@/src/lib/api', () => ({
   _registerAuthFailureHandler: jest.fn(),
@@ -237,6 +238,8 @@ describe('AuthProvider sign-out', () => {
     await act(async () => {});
 
     await expect(doSignOut!()).rejects.toThrow('Network request failed');
+    const { endBackendSession } = jest.requireMock('@/src/lib/api/auth') as { endBackendSession: jest.Mock };
+    expect(endBackendSession).toHaveBeenCalled();
     expect(clearOfflineQueue).not.toHaveBeenCalled();
     expect(clearAllOfflineData).not.toHaveBeenCalled();
   });

@@ -57,7 +57,10 @@ async function takeFromQueue(id: string): Promise<OfflineMutation | null> {
   return current;
 }
 
-async function processMutation(mutation: OfflineMutation): Promise<void> {
+/**
+ * @param stalledSessions server sessions with a change still to retry this run.
+ */
+async function processMutation(mutation: OfflineMutation, stalledSessions: Set<string> = new Set()): Promise<void> {
   const { type, payload } = mutation;
 
   switch (type) {
@@ -76,9 +79,17 @@ async function processMutation(mutation: OfflineMutation): Promise<void> {
         });
         await promoteOfflineSession(payload.tempId, session.id);
       } catch (error: any) {
-        // 409 = server already has an active session — map to existing session
-        if (error?.status === 409 && error?.data?.session?.id) {
-          await promoteOfflineSession(payload.tempId, error.data.session.id);
+        // 409 = server already has an active session. If that is an earlier
+        // workout whose own change (a set, its finish) still has to retry, wait
+        // for it: mapping now would pour this workout into that one. Otherwise
+        // it's this workout (a start that timed out but reached the server) or
+        // a forgotten open one, which the app joins online too.
+        const openId: string | undefined = error?.data?.session?.id;
+        if (error?.status === 409 && openId && stalledSessions.has(openId)) {
+          throw new Error('Waiting for the open workout to sync — not yet synced');
+        }
+        if (error?.status === 409 && openId) {
+          await promoteOfflineSession(payload.tempId, openId);
         } else {
           throw error;
         }
@@ -325,7 +336,7 @@ async function processOfflineQueueInternal(): Promise<SyncResult> {
       continue;
     }
     try {
-      await processMutation(mutation);
+      await processMutation(mutation, stalledSessions);
       await removeFromOfflineQueue(mutation.id);
       result.processed++;
       if (!mutation.payload?.live) result.refresh = (result.refresh ?? 0) + 1;

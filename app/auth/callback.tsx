@@ -8,7 +8,6 @@ import { Screen } from '@/src/components/ui/Screen';
 import { oauthErrorFromParams, oauthErrorMessage } from '@/src/features/auth/oauthError';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { exchangeCodeOnce } from '@/src/lib/authCode';
-import { supabase } from '@/src/lib/supabase';
 
 /**
  * Handles deep-link callbacks from Supabase Auth:
@@ -77,27 +76,11 @@ export default function AuthCallbackScreen() {
             throw exchangeError;
           }
         } else if (rawUrl) {
-          // Implicit flow fallback: extract tokens from hash fragment
-          const hashIndex = rawUrl.indexOf('#');
-          if (hashIndex !== -1) {
-            const hashParams = new URLSearchParams(rawUrl.substring(hashIndex + 1));
-            const accessToken = hashParams.get('access_token');
-            const refreshToken = hashParams.get('refresh_token');
-
-            if (accessToken && refreshToken) {
-              const { error: sessionError } = await supabase.auth.setSession({
-                access_token: accessToken,
-                refresh_token: refreshToken,
-              });
-              if (sessionError) throw sessionError;
-            } else {
-              setError('Invalid callback link. Please try again.');
-              return;
-            }
-          } else {
-            setError('Invalid callback link. Please try again.');
-            return;
-          }
+          // No implicit-flow fallback: the app signs in with PKCE only. Taking
+          // tokens from a link's #fragment let any link sign this phone into
+          // whatever account the tokens belong to (VAPT, 2026-12-10).
+          setError('Invalid callback link. Please try again.');
+          return;
         } else {
           setError('No callback URL received.');
           return;

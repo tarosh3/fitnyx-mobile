@@ -314,3 +314,44 @@ describe('live workout sets', () => {
     expect(mockQueue).toHaveLength(0);
   });
 });
+
+describe('offline start when the server already has an open workout', () => {
+  const { sessionAction } = jest.requireMock('@/src/lib/api/workoutSessions') as { sessionAction: jest.Mock };
+  const { promoteOfflineSession } = jest.requireMock('@/src/lib/offline/offlineStore') as { promoteOfflineSession: jest.Mock };
+  const conflict = (id: string) => Object.assign(new Error('HTTP 409'), { status: 409, data: { session: { id } } });
+
+  beforeEach(() => {
+    mockQueue.length = 0;
+    mockLogSet.mockReset();
+    sessionAction.mockReset();
+    promoteOfflineSession.mockClear();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it("waits while the open workout's own finish has to retry, instead of merging into it", async () => {
+    const t = Date.now();
+    mockQueue.push(
+      { id: 'fA', type: 'FINISH_SESSION', payload: { sessionId: 'real-A', timestamp: 'x' }, timestamp: t },
+      { id: 'sB', type: 'START_SESSION', payload: { tempId: 'offline-B', startedAt: 'y' }, timestamp: t + 1 },
+    );
+    sessionAction.mockImplementation(async (action: string) => {
+      if (action === 'finish') throw new Error('Network request failed');
+      throw conflict('real-A');
+    });
+
+    await processOfflineQueue();
+
+    expect(promoteOfflineSession).not.toHaveBeenCalled();
+    expect(mockQueue.map((m) => m.id)).toEqual(['fA', 'sB']);
+  });
+
+  it('joins the open workout when nothing of it is waiting (a start that timed out but reached the server)', async () => {
+    mockQueue.push({ id: 'sB', type: 'START_SESSION', payload: { tempId: 'offline-B', startedAt: 'y' }, timestamp: Date.now() });
+    sessionAction.mockRejectedValue(conflict('real-B'));
+
+    await processOfflineQueue();
+
+    expect(promoteOfflineSession).toHaveBeenCalledWith('offline-B', 'real-B');
+    expect(mockQueue).toHaveLength(0);
+  });
+});
