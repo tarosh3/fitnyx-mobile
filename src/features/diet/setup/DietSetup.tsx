@@ -47,9 +47,12 @@ export function DietSetup({ userId, onCreated, onStepChange }: { userId: string;
     try {
       onCreated(await generateDietPlan(userId, preferences));
     } catch (e) {
-      const status = (e as { status?: number }).status;
+      const { status, data } = e as { status?: number; data?: { code?: string } };
       setError(status === 402 ? 'AI meal plans are part of FitNyx Pro.'
-        : status === 429 ? 'Filo is busy — try again in a minute.' : "Couldn't create your plan. Check your connection and try again.");
+        : status === 429 ? 'Filo is busy — try again in a minute.'
+        // The server never saves a plan that names one of the user's allergies.
+        : data?.code === 'ALLERGEN_IN_PLAN' ? "Filo couldn't make a plan without your allergens this time. Try again."
+        : "Couldn't create your plan. Check your connection and try again.");
     } finally {
       setGenerating(false);
     }

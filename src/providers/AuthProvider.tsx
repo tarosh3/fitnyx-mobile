@@ -7,7 +7,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
 import { _registerAuthFailureHandler, isAuthError, isInviteGateError, saveMetric } from '@/src/lib/api';
-import { clearSessionId, getSessionId, registerSession } from '@/src/lib/api/auth';
+import { clearSessionId, endBackendSession, getSessionId, registerSession } from '@/src/lib/api/auth';
 import { getOnboardingStatus } from '@/src/lib/api/onboarding';
 import { getProfile, type UserProfile } from '@/src/lib/api/users';
 import { cacheClear, cacheGet, cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
@@ -528,6 +528,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     // Signing out deletes the offline queue: send what's still waiting first.
     await processOfflineQueue().catch(() => undefined);
+    // End the backend session while the token still works (best effort).
+    await endBackendSession();
     // Supabase first. Offline its sign-out fails and keeps the session —
     // wiping before it left a still-signed-in user (back on next launch) with
     // their unsynced workouts deleted. Throws so callers can say so.

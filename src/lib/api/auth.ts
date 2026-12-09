@@ -95,3 +95,32 @@ export async function clearSessionId(): Promise<void> {
   await secureStorage.removeItem(SESSION_ID_KEY);
   _invalidateBackendSessionIdCache(null);
 }
+
+const END_SESSION_TIMEOUT_MS = 5_000;
+
+/**
+ * Ends this device's backend session on sign-out, so a copied access token
+ * stops working at once. Best effort, never throws: offline, a timeout or an
+ * older backend (405) just leave the session to expire on its own. Raw fetch
+ * like registerSession: a failure here must not trip fetchWithAuth's
+ * session-expired handling while signing out.
+ */
+export async function endBackendSession(): Promise<void> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), END_SESSION_TIMEOUT_MS);
+  try {
+    const sessionId = await getSessionId();
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!sessionId || !token) return;
+    await fetch(`${API_BASE_URL}/auth/session`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}`, 'X-Session-ID': sessionId },
+      signal: controller.signal,
+    });
+  } catch {
+    // best effort
+  } finally {
+    clearTimeout(timeout);
+  }
+}
