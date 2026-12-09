@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { Screen } from '@/src/components/ui/Screen';
 import { Empty } from '@/src/features/progress/ui/bits';
+import { useToastLift } from '@/src/features/workouts/ui/Toast';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { PostComment } from '@/src/lib/api/posts';
 import { spacing, type } from '@/src/styles/tokens';
@@ -35,14 +36,20 @@ export function PostScreen() {
   const [commentMenu, setCommentMenu] = useState<PostComment | null>(null);
   const inputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
-  // The composer sits on the keyboard: pad by its height (edge-to-edge Android doesn't resize the window).
+  // The composer sits on the keyboard: pad by what it covers (edge-to-edge Android doesn't resize the window).
+  // Not `height`: on Android it leaves out the gesture bar under the keyboard (312 of 336 pt on a Pixel 7).
   const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const covered = (screenY: number) => Math.max(0, Dimensions.get('screen').height - screenY);
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboard(covered(e.endCoordinates.screenY)));
     const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(0));
     return () => { show.remove(); hide.remove(); };
   }, []);
+
+  // Quick replies + composer are taller than an action bar: keep toasts above them.
+  const [barHeight, setBarHeight] = useState(0);
+  useToastLift(barHeight && !keyboard ? barHeight - insets.bottom : 0);
 
   useEffect(() => {
     if (comment && post) setTimeout(() => inputRef.current?.focus(), 300);
@@ -87,7 +94,8 @@ export function PostScreen() {
           </ScrollView>
         )}
         {post ? (
-          <View style={[styles.bar, { borderTopColor: c.border, backgroundColor: c.background, paddingBottom: (keyboard || insets.bottom) + spacing.sm }]}>
+          <View onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+            style={[styles.bar, { borderTopColor: c.border, backgroundColor: c.background, paddingBottom: Math.max(keyboard, insets.bottom) + spacing.sm }]}>
             <QuickReplies onPick={send} disabled={talk.sending} />
             <CommentComposer ref={inputRef} value={text} onChange={setText} onSend={() => send(text)} sending={talk.sending} />
           </View>

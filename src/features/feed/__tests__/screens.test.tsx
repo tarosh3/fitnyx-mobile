@@ -34,7 +34,7 @@ jest.mock('@/src/providers/AuthProvider', () => ({
 jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/src/lib/haptics', () => ({ haptic: { light: jest.fn(), medium: jest.fn(), success: jest.fn() } }));
-jest.mock('@/src/features/workouts/ui/Toast', () => ({ useToast: () => jest.fn() }));
+jest.mock('@/src/features/workouts/ui/Toast', () => ({ useToast: () => jest.fn(), useToastLift: jest.fn() }));
 jest.mock('@/src/lib/offline/syncEngine', () => ({ onOfflineSync: () => () => undefined }));
 jest.mock('@/src/lib/cache/indexeddb', () => ({
   getOfflineQueue: async () => [],

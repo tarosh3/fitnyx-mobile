@@ -368,6 +368,9 @@ _Claude updates this section automatically when corrections are made._
 
 - **Every bottom-pinned button or bar must pad by `insets.bottom`** — absolutely-positioned bars (the Save bar on `app/profile.tsx` / `app/fitness-profile.tsx`) and flex-bottom buttons alike (onboarding's Continue: `OnboardingFlow` pads the step container by `insets.bottom + 10`), and the scroll content above them by the same amount. A fixed `Platform.OS === 'ios' ? 32 : 20` put Android's Save button under the 3-button navigation bar (found 2026-10-13).
 
+- **On Android, the keyboard event's `endCoordinates.height` leaves out the gesture bar under the keyboard** (312 of 336 pt on a Pixel 7), so a bar padded by it sits partly behind the keyboard. Pad by what it really covers: `Dimensions.get('screen').height - endCoordinates.screenY` (`PostScreen`'s comment bar, 2026-12-09). The shared `Sheet` still uses `height`, so sheets sit ~24 pt low on Android.
+- **A text field inside a page's `ScrollView` (not a Sheet) must scroll itself above the keyboard on focus** — call `revealAboveKeyboard(scrollRef, inputRef.current)` (`src/features/feed/keyboard.ts`). RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the scroll view starts at the screen's top, and on Android `measureInWindow` leaves out the status bar, so both are added back; without them the Roam page's post caption stayed under the keyboard (found 2026-12-09).
+
 ### Notifications (notifee)
 
 - **Workout notification clocks derive from the session, not the previous timer render.** Running time = stored duration + the current resume interval; paused time = stored duration only. Keep notification actions tied to their session ID and phase, and persist the confirmed API duration before an offline resume. The ready state must show Start and never resume on mount.

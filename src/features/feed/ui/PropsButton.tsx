@@ -27,7 +27,7 @@ export function PropsButton({ given, count, onPress, testID }: { given: boolean;
       <Animated.View style={{ transform: [{ scale }] }}>
         <Flame size={20} color={tint} fill={given ? c.accent : 'transparent'} strokeWidth={2} />
       </Animated.View>
-      <Text style={[styles.label, { color: given ? c.accent : c.text }]}>{count > 0 ? `${count} Props` : 'Props'}</Text>
+      <Text style={[styles.label, { color: given ? c.accent : c.text }]}>{count === 1 ? '1 Prop' : count > 1 ? `${count} Props` : 'Props'}</Text>
     </Pressable>
   );
 }

@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ghost, Pencil, Share2 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, type ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { RoamCompletionHero } from '@/src/features/roam/components/RoamCompletionHero';
 import { CompletionRewards } from '@/src/features/completion/CompletionRewards';
@@ -45,6 +45,7 @@ import { useAuth } from '@/src/providers/AuthProvider';
 
 export default function RoamDetailScreen() {
   const palette = useThemeColors();
+  const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -170,7 +171,7 @@ export default function RoamDetailScreen() {
   });
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
-    <Screen style={{ paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 20 }}>
+    <Screen style={{ paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 20 }} scrollRef={scrollRef}>
       <PageHeader title="Activity" backTo="/roam" />
       <View style={styles.content}>
         <RoamCompletionHero eyebrow={fresh ? `${ACTIVITY_LABEL[activity.activity_type]} saved` : ACTIVITY_LABEL[activity.activity_type]} done={fresh} subtitle={date} seed={activity.id}
@@ -194,7 +195,7 @@ export default function RoamDetailScreen() {
           }
         />
         <CompletionRewards screen="roam" seed={activity.id} xp={activity.xp} eligible={activity.xp_eligible} />
-        <PostComposerCard kind="roam" sourceId={activity.id} baseTitle={activityTitle(activity)} />
+        <PostComposerCard kind="roam" sourceId={activity.id} baseTitle={activityTitle(activity)} scrollRef={scrollRef} />
         {race ? (
           <RaceResultCard ghost={{ title: race.ghostTitle, startedAt: race.ghostStartedAt }} ghostDistanceM={race.ghostDistanceM}
             myDistanceM={activity.distance_m} state={race.state} />
