@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import React, { type RefObject, useRef, useState } from 'react';
+import { type ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/src/components/ui/Button';
 import { ToggleGroup } from '@/src/features/arena/ui/ToggleGroup';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { PostVisibility, UpdatePostInput } from '@/src/lib/api/posts';
 import { radii, spacing, type } from '@/src/styles/tokens';
+import { revealAboveKeyboard } from '../keyboard';
 import { draftChanges, MAX_CAPTION, MAX_TITLE, type PostDraft } from '../model';
 
 export type { PostDraft };
@@ -16,18 +17,24 @@ export const VISIBILITY_OPTIONS: { label: string; value: PostVisibility }[] = [
 ];
 
 /** Title, caption, who sees it and (for a Roam) the map: shared by the composer and Edit. */
-export function PostFields({ draft, onChange, isRoam, testID }: {
+export function PostFields({ draft, onChange, isRoam, testID, scrollRef }: {
   draft: PostDraft; onChange: (next: PostDraft) => void; isRoam: boolean; testID?: string;
+  /** The page's scroll view, when the fields sit in a page (not a sheet): keeps a focused field above the keyboard. */
+  scrollRef?: RefObject<ScrollView | null>;
 }) {
   const c = useThemeColors();
+  const titleRef = useRef<TextInput>(null);
+  const captionRef = useRef<TextInput>(null);
   const input = [styles.input, { color: c.text, backgroundColor: c.background, borderColor: c.border }];
   return (
     <View style={styles.fields}>
-      <TextInput testID={testID ? `${testID}-title` : undefined} value={draft.title} onChangeText={(title) => onChange({ ...draft, title })}
-        maxLength={MAX_TITLE} placeholder="Title" placeholderTextColor={c.mutedText} style={[input, styles.title]} accessibilityLabel="Title" />
-      <TextInput testID={testID ? `${testID}-caption` : undefined} value={draft.caption} onChangeText={(caption) => onChange({ ...draft, caption })}
+      <TextInput ref={titleRef} testID={testID ? `${testID}-title` : undefined} value={draft.title} onChangeText={(title) => onChange({ ...draft, title })}
+        maxLength={MAX_TITLE} placeholder="Title" placeholderTextColor={c.mutedText} style={[input, styles.title]} accessibilityLabel="Title"
+        onFocus={() => revealAboveKeyboard(scrollRef, titleRef.current)} />
+      <TextInput ref={captionRef} testID={testID ? `${testID}-caption` : undefined} value={draft.caption} onChangeText={(caption) => onChange({ ...draft, caption })}
         maxLength={MAX_CAPTION} multiline placeholder="How did it go?" placeholderTextColor={c.mutedText}
-        style={[input, styles.caption]} accessibilityLabel="Caption" textAlignVertical="top" />
+        style={[input, styles.caption]} accessibilityLabel="Caption" textAlignVertical="top"
+        onFocus={() => revealAboveKeyboard(scrollRef, captionRef.current)} />
       <ToggleGroup testID={testID ? `${testID}-visibility` : undefined} options={VISIBILITY_OPTIONS} value={draft.visibility}
         onChange={(visibility) => onChange({ ...draft, visibility })} />
       {isRoam ? (
@@ -37,7 +44,7 @@ export function PostFields({ draft, onChange, isRoam, testID }: {
             <Text style={[styles.rowHint, { color: c.mutedText }]}>Start and finish stay hidden (200 m).</Text>
           </View>
           <Switch testID={testID ? `${testID}-map` : undefined} value={draft.showMap} onValueChange={(showMap) => onChange({ ...draft, showMap })}
-            trackColor={{ true: c.primary, false: c.border }} accessibilityLabel="Show map" />
+            trackColor={{ true: c.primary, false: c.switchTrack }} ios_backgroundColor={c.switchTrack} thumbColor="#fff" accessibilityLabel="Show map" />
         </View>
       ) : null}
     </View>

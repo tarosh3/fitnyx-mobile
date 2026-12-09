@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { ArrowRight, Clock3, Megaphone } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { type RefObject, useState } from 'react';
+import { Pressable, type ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/src/features/workouts/ui/Chrome';
 import { uuidV4 } from '@/src/features/roam/recordingStore';
@@ -20,15 +20,19 @@ import { PostFields, type PostDraft } from './EditPostForm';
  * until the user taps Post; offline (or a Roam still uploading) it waits in
  * the queue and goes out on reconnect.
  */
-export function PostComposerCard({ kind, sourceId, baseTitle, prCount = 0 }: {
+export function PostComposerCard({ kind, sourceId, baseTitle, prCount = 0, scrollRef }: {
   kind: PostKind; sourceId: string; baseTitle: string; prCount?: number;
+  /** The page's scroll view: keeps the field being typed in above the keyboard. */
+  scrollRef?: RefObject<ScrollView | null>;
 }) {
   const on = useSocialFeed();
   if (!on || !sourceId) return null;
-  return <Composer kind={kind} sourceId={sourceId} baseTitle={baseTitle} prCount={prCount} />;
+  return <Composer kind={kind} sourceId={sourceId} baseTitle={baseTitle} prCount={prCount} scrollRef={scrollRef} />;
 }
 
-function Composer({ kind, sourceId, baseTitle, prCount }: { kind: PostKind; sourceId: string; baseTitle: string; prCount: number }) {
+function Composer({ kind, sourceId, baseTitle, prCount, scrollRef }: {
+  kind: PostKind; sourceId: string; baseTitle: string; prCount: number; scrollRef?: RefObject<ScrollView | null>;
+}) {
   const c = useThemeColors();
   const router = useRouter();
   const { user } = useAuth();
@@ -91,7 +95,7 @@ function Composer({ kind, sourceId, baseTitle, prCount }: { kind: PostKind; sour
   return (
     <View testID="post-composer" style={[styles.card, { backgroundColor: c.card }]}>
       <Text style={[styles.title, { color: c.text }]}>Post to your feed</Text>
-      <PostFields testID="post-composer" draft={draft} onChange={setDraft} isRoam={kind === 'roam'} />
+      <PostFields testID="post-composer" draft={draft} onChange={setDraft} isRoam={kind === 'roam'} scrollRef={scrollRef} />
       {error ? <Text style={[styles.text, { color: c.destructive }]}>{error}</Text> : null}
       <View style={styles.row}>
         <Button title="Cancel" variant="quiet" onPress={() => setOpen(false)} style={styles.noGrow} />

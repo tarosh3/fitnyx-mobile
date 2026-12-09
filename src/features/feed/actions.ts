@@ -3,6 +3,9 @@ import { useCallback } from 'react';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { haptic } from '@/src/lib/haptics';
 import { deletePost, reportContent, setMuted, updatePost, type Post, type ReportReason, type UpdatePostInput } from '@/src/lib/api/posts';
+import { cacheInvalidate } from '@/src/lib/cache';
+import { cacheKeys } from '@/src/lib/cache/keys';
+import { useAuth } from '@/src/providers/AuthProvider';
 import { emitPostChange } from './data';
 import { postErrorMessage } from './model';
 import { sendProps } from './queue';
@@ -13,6 +16,7 @@ import { sendProps } from './queue';
  */
 export function usePostActions() {
   const toast = useToast();
+  const { user } = useAuth();
 
   const setProps = useCallback(async (post: Post, on: boolean) => {
     if (post.gave_props === on) return;
@@ -46,6 +50,8 @@ export function usePostActions() {
   const remove = useCallback(async (post: Post): Promise<boolean> => {
     try {
       await deletePost(post.id);
+      // The Roam / workout page reads this link: without it, it kept offering "View post" for a deleted post.
+      if (user) await cacheInvalidate(cacheKeys.postForSource(user.id, post.source_id)).catch(() => undefined);
       emitPostChange({ id: post.id, removed: true });
       toast('Post deleted. Your ' + (post.kind === 'roam' ? 'Roam' : 'workout') + ' is still saved.', 'success');
       return true;
@@ -53,7 +59,7 @@ export function usePostActions() {
       toast(postErrorMessage(e), 'error');
       return false;
     }
-  }, [toast]);
+  }, [toast, user]);
 
   /** Reports a post (or a comment); the reported post leaves the reporter's feed at once. */
   const report = useCallback(async (target: { post?: Post; commentId?: string }, reason: ReportReason): Promise<boolean> => {

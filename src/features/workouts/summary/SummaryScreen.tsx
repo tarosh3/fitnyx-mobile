@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Share2, Trophy, TrendingDown, TrendingUp } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { loadTodayRun } from '@/src/features/workouts/today/store';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +36,7 @@ export function SummaryScreen() {
   const toast = useToast();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
   const space = useBottomBarSpace();
   const { user } = useAuth();
   const { isOffline } = useOfflineAware();
@@ -110,7 +111,7 @@ export function SummaryScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.base, paddingBottom: space }]}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.base, paddingBottom: space }]}>
         <CompletionHero variant="workout" eyebrow="Workout complete" title={name}
           subtitle={s ? new Date(s.started_at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : undefined}
           metric={t.volumeKg > 0 ? { value: fmtVolume(t.volumeKg), unit: 'kg', label: 'Total volume lifted' } : { value: fmtClock(s?.total_duration_sec ?? 0), label: 'Training time' }} seed={sessionId}>
@@ -124,7 +125,7 @@ export function SummaryScreen() {
 
         <CompletionRewards screen="workout" seed={sessionId} xp={xp} streak={Math.max(1, metrics.streakDays ?? 1)} />
 
-        <PostComposerCard kind="workout" sourceId={sessionId} baseTitle={name} prCount={prLogs.length} />
+        <PostComposerCard kind="workout" sourceId={sessionId} baseTitle={name} prCount={prLogs.length} scrollRef={scrollRef} />
 
         {prLogs.length ? (
           <View style={[styles.card, { backgroundColor: c.parts.shoulders.bg }]}>
