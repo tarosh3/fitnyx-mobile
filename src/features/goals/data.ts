@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
-import { activityFromProgress, withHealthToday } from '@/src/features/goals/model';
+import { activityFromProgress, withDeviceToday } from '@/src/features/goals/model';
+import { readPhoneStepsToday } from '@/src/features/roam/motion';
 import { useCachedResource } from '@/src/features/workouts/hooks';
 import { getGoals, updateGoals, type Goals, type GoalsUpdate } from '@/src/lib/api/goals';
 import { fetchProgressDaily, type ProgressDaily } from '@/src/lib/api/progress';
@@ -36,26 +37,39 @@ export function useDayActivity(date: string) {
   return { day: activityFromProgress(resource.data?.days.find((d) => d.date === date)), loaded: resource.data != null, refresh: resource.refresh };
 }
 
+// How often an open screen re-reads the device's steps and calories.
+const DEVICE_REFRESH_MS = 30_000;
+
 /**
- * Today's activity toward the goals, with the health store's all-day steps and
- * active energy folded in when the user enabled Health sync (deduped via
- * withHealthToday). Falls back to the server numbers when Health is off.
+ * Today's activity toward the goals: the server day with the health store's
+ * all-day steps and active energy and the phone's own step count folded in
+ * (withDeviceToday). Without Apple Health the phone's steps, and calories
+ * estimated from them, still count. Re-read every 30 s while the screen is open.
  */
-export function useTodayActivity() {
+export function useTodayActivity(weightKg: number | null = null) {
   const base = useDayActivity(localDateKey(new Date()));
   const [health, setHealth] = useState<HealthToday>({ steps: null, activeKcal: null });
+  const [phoneSteps, setPhoneSteps] = useState<number | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      readHealthToday().then((h) => {
-        if (alive) setHealth(h);
-      });
+      const read = () => {
+        readHealthToday().then((h) => {
+          if (alive) setHealth(h);
+        });
+        readPhoneStepsToday().then((steps) => {
+          if (alive) setPhoneSteps(steps);
+        });
+      };
+      read();
+      const timer = setInterval(read, DEVICE_REFRESH_MS);
       return () => {
         alive = false;
+        clearInterval(timer);
       };
     }, []),
   );
 
-  return { ...base, day: withHealthToday(base.day, health) };
+  return { ...base, day: withDeviceToday(base.day, { health, phoneSteps, weightKg }) };
 }
