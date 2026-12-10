@@ -27,7 +27,7 @@ interface HealthKit {
   queryStatisticsForQuantity(
     identifier: string,
     statistics: string[],
-    options?: { from?: Date; to?: Date; unit?: string },
+    options?: { filter?: SampleFilter; unit?: string },
   ): Promise<{
     sumQuantity?: { quantity: number };
     averageQuantity?: { quantity: number };
@@ -35,9 +35,20 @@ interface HealthKit {
   }>;
   queryCategorySamples(
     identifier: string,
-    options?: { from?: Date; to?: Date },
+    options: { filter?: SampleFilter; limit: number; ascending?: boolean },
   ): Promise<Array<{ value: number; startDate: string | Date; endDate: string | Date }>>;
   StatisticsOptions?: Record<string, string>;
+}
+
+// The library's date filter. A query without it covers ALL of the user's
+// history: `{ from, to }` (used until 2026-12-06) is not an option it knows, so
+// it was silently ignored and "today" read 37 million steps and 100,000 kcal.
+interface SampleFilter {
+  date: { startDate: Date; endDate: Date };
+}
+
+function between(from: Date, to: Date): SampleFilter {
+  return { date: { startDate: from, endDate: to } };
 }
 
 // HKAuthorizationStatus.sharingAuthorized (stable Apple enum).
@@ -74,8 +85,7 @@ async function sumToday(identifier: string, unit: string): Promise<number | null
     const mod = hk();
     const cumulativeSum = mod.StatisticsOptions?.cumulativeSum ?? 'cumulativeSum';
     const res = await mod.queryStatisticsForQuantity(identifier, [cumulativeSum], {
-      from: startOfToday(),
-      to: new Date(),
+      filter: between(startOfToday(), new Date()),
       unit,
     });
     const value = res?.sumQuantity?.quantity;
@@ -102,7 +112,7 @@ async function discreteAvg(identifier: string, unit: string, from: Date, to: Dat
   try {
     const mod = hk();
     const avgOpt = mod.StatisticsOptions?.discreteAverage ?? 'discreteAverage';
-    const res = await mod.queryStatisticsForQuantity(identifier, [avgOpt], { from, to, unit });
+    const res = await mod.queryStatisticsForQuantity(identifier, [avgOpt], { filter: between(from, to), unit });
     const v = res?.averageQuantity?.quantity;
     return typeof v === 'number' ? v : null;
   } catch {
@@ -118,7 +128,7 @@ async function sleepHoursForNight(morning: Date): Promise<number | null> {
   const to = new Date(morning);
   to.setHours(11, 0, 0, 0);
   try {
-    const samples = await hk().queryCategorySamples(SLEEP_ANALYSIS, { from, to });
+    const samples = await hk().queryCategorySamples(SLEEP_ANALYSIS, { filter: between(from, to), limit: 0 });
     let ms = 0;
     for (const s of samples ?? []) {
       if (!ASLEEP_VALUES.has(s.value)) continue;
@@ -195,8 +205,7 @@ export const healthBackend: HealthBackend = {
       const avgOpt = mod.StatisticsOptions?.discreteAverage ?? 'discreteAverage';
       const maxOpt = mod.StatisticsOptions?.discreteMax ?? 'discreteMax';
       const res = await mod.queryStatisticsForQuantity(HEART_RATE, [avgOpt, maxOpt], {
-        from,
-        to,
+        filter: between(from, to),
         unit: 'count/min',
       });
       const avg = res?.averageQuantity?.quantity;

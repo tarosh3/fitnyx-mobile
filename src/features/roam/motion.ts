@@ -36,6 +36,23 @@ export async function stopMotionTracking(): Promise<void> {
   await RoamMotion?.stopTracking().catch(() => undefined);
 }
 
+/**
+ * Steps the phone itself counted since local midnight (iOS CoreMotion keeps 7
+ * days of history), or null: Android has no history without Health Connect,
+ * and iOS answers null without Motion & Fitness access.
+ */
+export async function readPhoneStepsToday(now: Date = new Date()): Promise<number | null> {
+  if (Platform.OS !== 'ios' || !RoamMotion) return null;
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  try {
+    const steps = await RoamMotion.getStepCount(midnight.getTime(), now.getTime());
+    return typeof steps === 'number' && steps >= 0 ? steps : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A pedometer reading to store with a batch of fixes taken up to `atMs`. */
 export async function readStepSample(startedAtMs: number, atMs: number): Promise<StepSample> {
   if (!RoamMotion) return {};

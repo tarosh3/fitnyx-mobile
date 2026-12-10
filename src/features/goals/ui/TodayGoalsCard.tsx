@@ -19,7 +19,7 @@ export function TodayGoalsCard() {
   const router = useRouter();
   const goals = useGoals();
   const { user } = useAuth();
-  const { day, loaded } = useTodayActivity();
+  const { day, loaded } = useTodayActivity(goals.data?.weight_kg ?? null);
   const [editing, setEditing] = useState(false);
   const list = activityGoals(goals.data);
   // Before the first load (or on an older backend) there is nothing to show.

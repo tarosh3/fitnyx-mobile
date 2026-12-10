@@ -49,7 +49,7 @@ export default function RoamScreen() {
   const [notice, setNotice] = useState<'denied' | 'blocked' | 'failed' | null>(null);
   const [inProgress, setInProgress] = useState(false);
   const goals = useGoals();
-  const today = useTodayActivity();
+  const today = useTodayActivity(goals.data?.weight_kg ?? null);
   const [editingGoals, setEditingGoals] = useState(false);
   // Race your past self: the Roam picked to run beside you as a ghost.
   const racing = useFeatureFlag('roam_ghost', true);

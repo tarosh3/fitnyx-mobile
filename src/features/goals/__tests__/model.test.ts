@@ -1,4 +1,4 @@
-import { activityFromProgress, activityGoals, formatGoal, goalFraction, newMilestones, reachedMilestones, withHealthToday } from '../model';
+import { activityFromProgress, activityGoals, formatGoal, goalFraction, newMilestones, reachedMilestones, stepsKcal, withDeviceToday } from '../model';
 
 const goals = { daily_distance_m: 5000, daily_burn_kcal: null, daily_steps: 6000, diet_kcal: 2000, diet_protein_g: null, weight_kg: 70 };
 
@@ -41,16 +41,43 @@ describe('goals model', () => {
     expect(formatGoal('steps', 6000, false)).toBe('6,000');
   });
 
-  describe('withHealthToday', () => {
+  describe('withDeviceToday', () => {
     const day = { distanceM: 3000, kcal: 200, steps: 1500 };
+    const noHealth = { steps: null, activeKcal: null };
 
     it('takes the larger per metric, never summing, and leaves distance alone', () => {
-      expect(withHealthToday(day, { steps: 8000, activeKcal: 450 })).toEqual({ distanceM: 3000, kcal: 450, steps: 8000 });
+      expect(withDeviceToday(day, { health: { steps: 8000, activeKcal: 450 }, phoneSteps: null, weightKg: null }))
+        .toEqual({ distanceM: 3000, kcal: 450, steps: 8000 });
     });
 
-    it('keeps the server value when health is lower or null', () => {
-      expect(withHealthToday(day, { steps: 100, activeKcal: null })).toEqual({ distanceM: 3000, kcal: 200, steps: 1500 });
-      expect(withHealthToday(day, { steps: null, activeKcal: null })).toEqual(day);
+    it('keeps the server value when nothing on the device is higher', () => {
+      expect(withDeviceToday(day, { health: { steps: 100, activeKcal: null }, phoneSteps: null, weightKg: 70 }))
+        .toEqual({ distanceM: 3000, kcal: 200, steps: 1500 });
+      expect(withDeviceToday(day, { health: noHealth, phoneSteps: null, weightKg: 70 })).toEqual(day);
     });
+
+    it('without Health, counts the phone’s steps and the calories of those outside Roams', () => {
+      const out = withDeviceToday(day, { health: noHealth, phoneSteps: 7500, weightKg: 70 });
+      expect(out.steps).toBe(7500);
+      // 6,000 steps outside the Roam ≈ 4.5 km of easy walking ≈ 170 active kcal at 70 kg.
+      expect(out.kcal).toBe(200 + stepsKcal(6000, 70));
+      expect(stepsKcal(6000, 70)).toBeGreaterThan(140);
+      expect(stepsKcal(6000, 70)).toBeLessThan(200);
+    });
+
+    it('never counts a Roam’s steps twice, and needs a weight for calories', () => {
+      expect(withDeviceToday(day, { health: noHealth, phoneSteps: 1200, weightKg: 70 })).toEqual(day);
+      expect(withDeviceToday(day, { health: noHealth, phoneSteps: 7500, weightKg: null })).toEqual({ ...day, steps: 7500 });
+    });
+
+    it('lets the health store’s active energy win when it is larger', () => {
+      const out = withDeviceToday(day, { health: { steps: 7600, activeKcal: 900 }, phoneSteps: 7500, weightKg: 70 });
+      expect(out).toEqual({ distanceM: 3000, kcal: 900, steps: 7600 });
+    });
+  });
+
+  it('stepsKcal is 0 for no steps', () => {
+    expect(stepsKcal(0, 70)).toBe(0);
+    expect(stepsKcal(-5, 70)).toBe(0);
   });
 });
