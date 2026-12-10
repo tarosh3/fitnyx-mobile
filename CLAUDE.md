@@ -219,6 +219,8 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - **Remote config:** `GET /api/v1/app-config` (public, plain `fetch` in `src/lib/api/appConfig.ts` — signed-out users must see a forced update too), edited in the admin dashboard's App Config page. `model.ts` mirrors backend `service.AppConfigResponse` — change both together. `store.ts` keeps it in a module store (`useAppConfig`, `useAppNotices`, `useFeatureFlag(name, fallback)`), saved with no expiry under `cacheKeys.appConfig`. A failed or malformed fetch never blocks.
 - `AppGate` (last overlay in `app/_layout.tsx`) covers the app when the **native** version (`expo-application`, not an OTA) is below `min_version` (store link: config's, else the Play listing; iOS has no default, so iOS is never blocked without `update_url_ios`) or when maintenance is on. Maintenance is honoured only from a fetch made during this run, so a saved copy can't lock an offline user out; a forced update applies from the saved copy too. `AppNoticeCard` on Home shows "update available" (`latest_version`) and the banner, each closable per version / text.
 
+**Privacy policy lives in two places: `app/privacy-policy.tsx` and the backend's `legal_handler.go` (the store listing links the web one) — change both.** It said routes were "visible only to you" for weeks after posts could show them (VAPT, 2026-12-10). Anything newly visible to other users (posts, Arena, a new map or photo) needs a line there. Posts show a Roam's map only when the user turns it on (composer default off, server default off).
+
 **Supabase (`src/lib/supabase.ts`):**
 PKCE flow, AsyncStorage session persistence, auto-refresh pauses when backgrounded.
 

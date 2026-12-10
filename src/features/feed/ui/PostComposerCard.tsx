@@ -40,7 +40,7 @@ function Composer({ kind, sourceId, baseTitle, prCount, scrollRef }: {
   const [open, setOpen] = useState(false);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<PostDraft>(() => ({ title: smartTitle(baseTitle, prCount), caption: '', visibility: 'friends', showMap: true }));
+  const [draft, setDraft] = useState<PostDraft>(() => ({ title: smartTitle(baseTitle, prCount), caption: '', visibility: 'friends', showMap: false }));
 
   const post = async () => {
     if (!user || posting) return;
