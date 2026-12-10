@@ -13,23 +13,31 @@ const SECTIONS = [
   },
   {
     title: '2. How We Use Data',
-    body: 'We use your data to personalize workouts, calculate progress analytics, generate nutrition plans, and provide AI coaching responses. We do not sell personal data. Roam routes are stored with your account, visible only to you, used only to show your activity history and stats (and activity totals to your AI coach), and never used for advertising or shared with third parties.',
+    body: 'We use your data to personalize workouts, calculate progress analytics, generate nutrition plans, and provide AI coaching responses. We do not sell personal data. Roam routes are stored with your account and are private by default: they show your activity history and stats (and activity totals to your AI coach), and are never used for advertising or sold or shared with third parties.',
   },
   {
-    title: '3. AI Processing',
+    title: '3. What Other FitNyx Users Can See',
+    body: 'Nothing you record is public. If you post a Roam or a workout, your FitNyx friends can see that post, its Props and comments; you can choose "Only me" instead. A post shows your Roam\'s route on a map only if you turn the map on for that post, and you can turn it off or delete the post at any time. Friends can see your name and username; other users see only your username. If you turn on "Show me on Global" in the Arena, your username and scores appear on the global leaderboard.\n\nTo draw maps, the app loads map tiles from OpenFreeMap or VersaTiles, and our server loads elevation tiles from Mapterhorn. These services see which map area is being drawn, never your account.',
+  },
+  {
+    title: '4. AI Processing',
     body: 'AI responses may use relevant profile and activity data to generate personalized guidance. AI output is informational and is not medical advice.',
   },
   {
-    title: '4. Data Retention & Deletion',
-    body: 'We retain your data while your account is active and as required by law. You can request account deletion and data removal through support.',
+    title: '5. Data Retention & Deletion',
+    body: 'We retain your data while your account is active and as required by law. You can delete your account and all associated data at any time from Settings → Delete Account.',
   },
   {
-    title: '5. Security',
+    title: '6. Security',
     body: 'We use reasonable administrative and technical safeguards to protect your data, but no system can guarantee absolute security.',
   },
   {
-    title: '6. Your Rights',
+    title: '7. Your Rights',
     body: 'Depending on your location, you may request access, correction, deletion, or portability of your personal data.',
+  },
+  {
+    title: '8. Crash & Diagnostics',
+    body: 'We use Sentry to collect crash reports and performance diagnostics. These reports include a pseudonymous user ID and device information, and are used solely to fix defects and improve stability.',
   },
 ];
 
@@ -38,7 +46,7 @@ export default function PrivacyPolicyScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Privacy Policy" subtitle="Last updated: October 10, 2026" backTo="/settings" />
+      <PageHeader title="Privacy Policy" subtitle="Last updated: December 10, 2026" backTo="/settings" />
 
       <Card style={{ gap: 10 }}>
         {SECTIONS.map((section) => (
