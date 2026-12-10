@@ -29,6 +29,8 @@ jest.mock('@/src/lib/offline/offlineStore', () => {
   };
 });
 jest.mock('@/src/lib/api', () => ({ saveMetric: jest.fn() }));
+const mockSyncRoamToHealth = jest.fn(async (..._a: unknown[]) => {});
+jest.mock('@/src/lib/health', () => ({ syncRoamToHealth: (...a: unknown[]) => mockSyncRoamToHealth(...a) }));
 const mockCreateActivity = jest.fn(async (..._a: unknown[]) => ({ id: 'act-1' }));
 jest.mock('@/src/lib/api/activities', () => ({ createActivity: (...a: unknown[]) => mockCreateActivity(...a) }));
 const mockCreateExercise = jest.fn(async (p: { uuid: string }) => ({ uuid: p.uuid, title: 'Mine' }));
@@ -202,6 +204,8 @@ describe('processOfflineQueue — SAVE_ACTIVITY', () => {
 
     expect(mockCreateActivity).toHaveBeenCalledWith(payload);
     expect(mockQueue).toHaveLength(0);
+    // Online saves export in upload.ts; offline ones only reach the server here.
+    expect(mockSyncRoamToHealth).toHaveBeenCalledWith({ id: 'act-1' });
   });
 
   it('maps the Roam\'s pending list id to its server id, so a post queued for it can follow', async () => {

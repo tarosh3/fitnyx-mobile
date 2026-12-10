@@ -1,6 +1,7 @@
 import { POST_MUTATIONS, sendQueuedPostChange } from '@/src/features/feed/sync';
 import { saveMetric } from '@/src/lib/api';
 import { createActivity } from '@/src/lib/api/activities';
+import { syncRoamToHealth } from '@/src/lib/health';
 import { createDietLog, deleteDietLog } from '@/src/lib/api/diet';
 import { createCustomExercise } from '@/src/lib/api/exercises';
 import { cacheExercise } from '@/src/lib/offline/exerciseCache';
@@ -210,6 +211,9 @@ async function processMutation(mutation: OfflineMutation, stalledSessions: Set<s
       // Its list id was `pending-<client id>`: a post queued for it resolves through this.
       const saved = await createActivity(payload);
       if (saved?.id && payload?.client_activity_id) await setIdMapping(`pending-${payload.client_activity_id}`, saved.id);
+      // A Roam saved online is mirrored to Apple Health / Health Connect in
+      // upload.ts; one saved offline only reaches the server here.
+      if (saved?.id) syncRoamToHealth(saved).catch(() => undefined);
       break;
     }
 

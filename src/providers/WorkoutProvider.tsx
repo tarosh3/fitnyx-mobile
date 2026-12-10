@@ -293,14 +293,15 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
     if (!activeSession) return;
     const finished = activeSession;
     try {
-      await offlineFinishSession(finished.id);
+      const done = await offlineFinishSession(finished.id);
       // Mirror to Apple Health / Health Connect (best-effort; no-op unless the
       // user enabled it). Duration is the elapsed time, not the possibly-stale
-      // stored value; kcal may be null until the backend scores it.
+      // stored value. kcal is scored by the server at finish: the open session
+      // never has it, so it comes from the finish response (null offline).
       syncWorkoutToHealth({
         started_at: finished.started_at,
         total_duration_sec: elapsedForSession(finished),
-        kcal: finished.kcal,
+        kcal: done?.kcal ?? finished.kcal,
       }).catch(() => undefined);
       setActiveSession(null);
       await WorkoutNotification.dismiss();

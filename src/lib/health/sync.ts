@@ -25,8 +25,10 @@ export async function syncRoamToHealth(activity: ActivitySummary): Promise<void>
     if (!(await enabled())) return;
     const workout = roamToHealthWorkout(activity);
     if (workout) await healthBackend.saveWorkout(workout);
-  } catch {
-    /* best-effort */
+  } catch (e) {
+    // Best-effort, but say so in dev: a swallowed type error kept every
+    // Apple Health export failing unnoticed until 2026-12-10.
+    if (__DEV__) console.warn('Health export failed', e);
   }
 }
 
@@ -37,8 +39,10 @@ export async function syncWorkoutToHealth(
     if (!(await enabled())) return;
     const workout = sessionToHealthWorkout(session);
     if (workout) await healthBackend.saveWorkout(workout);
-  } catch {
-    /* best-effort */
+  } catch (e) {
+    // Best-effort, but say so in dev: a swallowed type error kept every
+    // Apple Health export failing unnoticed until 2026-12-10.
+    if (__DEV__) console.warn('Health export failed', e);
   }
 }
 

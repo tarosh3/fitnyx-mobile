@@ -381,6 +381,8 @@ _Claude updates this section automatically when corrections are made._
 
 - **Never request an exact alarm without checking access.** On Android 12+, `AlarmType.SET_EXACT*` without the user-granted SCHEDULE_EXACT_ALARM makes notifee DROP the trigger ("Missing SCHEDULE_EXACT_ALARM permission. Trigger not scheduled") — it does not fall back. Use `canScheduleExactAlarms()` in `src/lib/reminders.ts` and fall back to `SET_AND_ALLOW_WHILE_IDLE` (found 2026-10-11: every reminder silently failed). Verify scheduling with `adb shell dumpsys alarm | grep fitnyx` and `adb logcat | grep -i notifee`, not just "no error thrown".
 
+- **`saveWorkoutSample` takes the HealthKit enum NUMBER** (`ACTIVITY_TYPE` in `backend.ios.ts`: running 37, walking 52, cycling 13, strength 50, other 3000). Names like `'Running'` fail the native type check, and `sync.ts` swallowed the error, so no workout ever reached Apple Health until 2026-12-10. A test checks the numbers against the library's enum. Distance + energy go as samples attached to the workout, or Health's daily totals and rings ignore them.
+
 ### React / providers
 
 - **Bundled `Image` assets keep their intrinsic dimensions unless overridden.** For an image filling an absolute-positioned card, use `StyleSheet.absoluteFill` plus `{ width: undefined, height: undefined }`; percentage dimensions can leave a strip along a padded parent. Verify the crop on a device (found in the workout hero, 2026-10-14).
