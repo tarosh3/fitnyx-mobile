@@ -385,6 +385,7 @@ _Claude updates this section automatically when corrections are made._
 ### Apple Health (`src/lib/health/backend.ios.ts`)
 
 - **HealthKit queries take a date range only as `filter: { date: { startDate, endDate } }`** (@kingstinct/react-native-healthkit 16). `{ from, to }` is not an option: the library ignores it and reads the user's whole history, with no error. Until 2026-12-06 Roam's "Today's goals" showed 37,70,161 steps and 1,00,529 kcal before a Roam started, and readiness HRV/sleep and a Roam's heart rate were all-time numbers. Category queries also need `limit` (0 = all). `__tests__/backend.ios.test.ts` checks every query carries the filter. A cached health read that was wrong needs a new cache key (`readinessSeries` is `v2`).
+- **`saveWorkoutSample` takes the HealthKit enum NUMBER** (`ACTIVITY_TYPE` in `backend.ios.ts`: running 37, walking 52, cycling 13, strength 50, other 3000). Names like `'Running'` fail the native type check, and `sync.ts` swallowed the error, so no workout ever reached Apple Health until 2026-12-10. A test checks the numbers against the library's enum. Distance + energy go as samples attached to the workout, or Health's daily totals and rings ignore them.
 
 ### React / providers
 

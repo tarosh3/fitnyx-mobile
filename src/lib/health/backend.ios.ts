@@ -18,8 +18,8 @@ interface HealthKit {
     end: Date,
   ): Promise<unknown>;
   saveWorkoutSample(
-    activityType: string,
-    quantities: unknown[],
+    activityType: number,
+    quantities: QuantitySampleForSaving[],
     start: Date,
     end: Date,
     totals?: { distance?: number; energyBurned?: number },
@@ -38,6 +38,14 @@ interface HealthKit {
     options: { filter?: SampleFilter; limit: number; ascending?: boolean },
   ): Promise<Array<{ value: number; startDate: string | Date; endDate: string | Date }>>;
   StatisticsOptions?: Record<string, string>;
+}
+
+interface QuantitySampleForSaving {
+  quantityType: string;
+  quantity: number;
+  unit: string;
+  startDate: Date;
+  endDate: Date;
 }
 
 // The library's date filter. A query without it covers ALL of the user's
@@ -140,13 +148,32 @@ async function sleepHoursForNight(morning: Date): Promise<number | null> {
   }
 }
 
-const ACTIVITY_TYPE: Record<HealthWorkoutKind, string> = {
-  running: 'Running',
-  walking: 'Walking',
-  cycling: 'Cycling',
-  strength: 'TraditionalStrengthTraining',
-  other: 'Other',
+// HKWorkoutActivityType raw values (Apple's enum; the library's
+// WorkoutActivityType). The native call only accepts the number: names like
+// 'Running' (used until 2026-12-10) fail its type check, the error was
+// swallowed, and no FitNyx workout ever reached Apple Health.
+export const ACTIVITY_TYPE: Record<HealthWorkoutKind, number> = {
+  running: 37,
+  walking: 52,
+  cycling: 13,
+  strength: 50, // traditionalStrengthTraining
+  other: 3000,
 };
+
+/**
+ * The workout's distance and energy as samples attached to it. A workout's
+ * totals alone only show on the workout itself; samples are what Health adds
+ * to the day's Active Energy, distance and Activity rings (overlap with a
+ * watch or the phone's own count is de-duplicated by Health's source order).
+ */
+export function workoutSamples(w: HealthWorkout): QuantitySampleForSaving[] {
+  const out: QuantitySampleForSaving[] = [];
+  const at = { startDate: w.start, endDate: w.end };
+  const distanceType = w.kind === 'cycling' ? DIST_CYCLE : w.kind === 'running' || w.kind === 'walking' ? DIST_WALK_RUN : null;
+  if (distanceType && w.distanceM && w.distanceM > 0) out.push({ quantityType: distanceType, quantity: w.distanceM, unit: 'm', ...at });
+  if (w.energyKcal && w.energyKcal > 0) out.push({ quantityType: ACTIVE_ENERGY, quantity: w.energyKcal, unit: 'kcal', ...at });
+  return out;
+}
 
 function hk(): HealthKit {
   return require('@kingstinct/react-native-healthkit') as unknown as HealthKit;
@@ -181,7 +208,7 @@ export const healthBackend: HealthBackend = {
   },
 
   async saveWorkout(workout: HealthWorkout) {
-    await hk().saveWorkoutSample(ACTIVITY_TYPE[workout.kind], [], workout.start, workout.end, {
+    await hk().saveWorkoutSample(ACTIVITY_TYPE[workout.kind], workoutSamples(workout), workout.start, workout.end, {
       distance: workout.distanceM,
       energyBurned: workout.energyKcal,
     });
