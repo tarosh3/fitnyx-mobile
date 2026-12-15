@@ -6,8 +6,6 @@ import { AccessibilityInfo, Keyboard, type KeyboardEvent, type KeyboardEventName
 const mockReplace = jest.fn();
 const mockDismissAll = jest.fn();
 const mockCanDismiss = jest.fn(() => true);
-const mockOpenCoach = jest.fn();
-const mockSendMessage = jest.fn();
 let mockPathname = '/';
 let mockUser: { id: string } | null = { id: 'nav-user' };
 let mockOnboardingComplete = true;
@@ -25,7 +23,7 @@ jest.mock('@/src/providers/AuthProvider', () => ({
   useAuth: () => ({ user: mockUser, onboardingComplete: mockOnboardingComplete, avatarUrl: null, userProfile: { first_name: 'Tarosh', last_name: 'Mathuria', username: 'tarosh3' } }),
 }));
 jest.mock('@/src/providers/AICoachProvider', () => ({
-  useAICoach: () => ({ openCenteredChat: mockOpenCoach, sendMessage: mockSendMessage, isOpen: mockCoachOpen }),
+  useAICoach: () => ({ isOpen: mockCoachOpen }),
 }));
 jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -72,6 +70,7 @@ describe('BottomNav navigation and visibility', () => {
   it.each([
     ['home', '/', '/workouts/plans/plan-1'],
     ['workouts', '/workouts', '/dashboard'],
+    ['roam', '/roam', '/workouts'],
     ['progress', '/dashboard', '/workouts'],
     ['profile', '/me', '/roam'],
     ['profile', '/me', '/settings'],
@@ -100,6 +99,7 @@ describe('BottomNav navigation and visibility', () => {
   it.each([
     ['home', '/'],
     ['workouts', '/workouts'],
+    ['roam', '/roam'],
     ['progress', '/dashboard'],
     ['profile', '/me'],
   ])('does nothing when the selected %s root is tapped again', (tab, current) => {
@@ -117,14 +117,14 @@ describe('BottomNav navigation and visibility', () => {
 
   it.each([
     ['workouts', '/exercises', '/workouts'],
-    ['home', '/roam', '/'],
-    ['home', '/roam/heatmap', '/'],
+    ['roam', '/roam/heatmap', '/roam'],
+    ['home', '/arena', '/'],
     ['profile', '/settings', '/me'],
   ])('selects %s on %s while allowing return to its root', (tab, current, destination) => {
     mockPathname = current;
     const screen = render(<BottomNav />);
 
-    for (const id of ['home', 'workouts', 'progress', 'profile']) {
+    for (const id of ['home', 'workouts', 'roam', 'progress', 'profile']) {
       expect(screen.getByTestId(`nav-${id}`)).toHaveProp('accessibilityState', expect.objectContaining({ selected: id === tab }));
     }
     fireEvent.press(screen.getByTestId(`nav-${tab}`));
@@ -143,20 +143,16 @@ describe('BottomNav navigation and visibility', () => {
 
   it('keeps the accessibility order aligned with the five visible slots', () => {
     const screen = render(<BottomNav />);
-    expect(screen.getAllByTestId(/^nav-(home|workouts|coach|progress|profile)$/).map((item) => item.props.testID))
-      .toEqual(['nav-home', 'nav-workouts', 'nav-coach', 'nav-progress', 'nav-profile']);
+    expect(screen.getAllByTestId(/^nav-(home|workouts|coach|roam|progress|profile)$/).map((item) => item.props.testID))
+      .toEqual(['nav-home', 'nav-workouts', 'nav-roam', 'nav-progress', 'nav-profile']);
   });
 
-  it('opens Coach without navigating or sending a message', () => {
+  it('has no Filo button: the chat opens from Home', () => {
     const screen = render(<BottomNav />);
 
-    expect(screen.getByTestId('nav-coach')).toHaveProp('accessibilityRole', 'button');
-    fireEvent.press(screen.getByTestId('nav-coach'));
-
-    expect(mockOpenCoach).toHaveBeenCalledTimes(1);
-    expect(mockSendMessage).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
-    expect(mockDismissAll).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('nav-coach')).toBeNull();
+    expect(screen.queryByText('Coach', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByText('Roam', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('hides the dock until onboarding is complete', () => {
@@ -196,7 +192,7 @@ describe('BottomNav navigation and visibility', () => {
     const screen = render(<BottomNav />);
 
     expect(screen.queryByTestId('bottom-nav')).toBeNull();
-    expect(screen.queryByTestId('nav-coach')).toBeNull();
+    expect(screen.queryByTestId('nav-roam')).toBeNull();
   });
 
   it.each([

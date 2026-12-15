@@ -1,7 +1,9 @@
 import { activityTitle } from '@/src/features/roam/activityName';
 import { ACTIVITY_LABEL } from '@/src/features/roam/components/ActivityTypeIcon';
 import { formatClock } from '@/src/features/progress/records';
-import type { Post, PostComment, PostLift, PostVisibility, UpdatePostInput } from '@/src/lib/api/posts';
+import type { ActivitySummary } from '@/src/lib/api/activities';
+import type { Post, PostComment, PostKind, PostLift, PostVisibility, UpdatePostInput } from '@/src/lib/api/posts';
+import type { HistorySession } from '@/src/lib/api/workoutSessions';
 import type { PendingPostChanges } from './queue';
 
 /** Mirrors backend internal/social (limits in characters). */
@@ -143,16 +145,45 @@ export function newestAt(posts: Post[]): string | null {
   return posts.reduce<string | null>((max, p) => (!max || p.created_at > max ? p.created_at : max), null);
 }
 
-/** Index of the first post the user had already seen, if newer ones sit above it; else -1 (no "caught up" line). */
+/** Index of the first post the user had already seen, if newer ones from friends sit above it; else -1 (no "caught up" line). */
 export function caughtUpIndex(posts: Post[], seenAt: string | null): number {
   if (!seenAt) return -1;
   const i = posts.findIndex((p) => p.created_at <= seenAt);
-  return i > 0 ? i : -1;
+  return i > 0 && posts.slice(0, i).some((p) => !p.mine) ? i : -1;
 }
 
-/** Friends' posts newer than what the user last saw (for the Home dot). */
-export function hasUnseen(posts: Post[], seenAt: string | null): boolean {
-  return posts.some((p) => !p.mine && (!seenAt || p.created_at > seenAt));
+/** Friends' posts newer than what the user last saw (the count on Home's Feed tab). */
+export function unseenCount(posts: Post[], seenAt: string | null): number {
+  return posts.filter((p) => !p.mine && (!seenAt || p.created_at > seenAt)).length;
+}
+
+/** A finished workout or Roam that can go to the feed. */
+export interface Shareable {
+  kind: PostKind;
+  id: string;
+  title: string;
+  startedAt: string;
+  /** "5.23 km · 31 min" / "6 exercises · 18 sets". */
+  facts: string;
+  activityType?: ActivitySummary['activity_type'];
+  /** Your post of it, when it's already there. */
+  postId?: string;
+}
+
+/** Your latest workouts and Roams, newest first, ready to pick from. Empty workouts are left out. */
+export function shareables(sessions: HistorySession[], roams: ActivitySummary[], mine: Post[], limit = 12): Shareable[] {
+  const posted = new Map(mine.filter((p) => p.mine).map((p) => [p.source_id, p.id]));
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return [
+    ...sessions.filter((s) => s.completed_at && s.total_sets > 0).map((s): Shareable => ({
+      kind: 'workout', id: s.id, title: s.plan_name?.trim() || 'Workout', startedAt: s.started_at,
+      facts: `${count(s.exercise_count, 'exercise')} · ${count(s.total_sets, 'set')}`, postId: posted.get(s.id),
+    })),
+    ...roams.map((r): Shareable => ({
+      kind: 'roam', id: r.id, title: activityTitle(r), startedAt: r.started_at, activityType: r.activity_type,
+      facts: `${km(r.distance_m)} km · ${r.moving_time_sec >= 3600 ? formatClock(r.moving_time_sec) : `${Math.max(1, Math.round(r.moving_time_sec / 60))} min`}`, postId: posted.get(r.id),
+    })),
+  ].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()).slice(0, limit);
 }
 
 export function postErrorMessage(error: unknown): string {

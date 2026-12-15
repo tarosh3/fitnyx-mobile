@@ -128,7 +128,7 @@ export function ActivityHeatmap({ streakDays, totalWorkouts, maxStreak, totalAct
             </View>
 
             {/* Stat Cards Row */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statsScroll}>
+            <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} style={styles.statsScroll}>
                 <View style={styles.statsRow}>
                     {statCards.map((stat, idx) => (
                         <View key={idx} style={styles.statCard}>
@@ -158,6 +158,7 @@ export function ActivityHeatmap({ streakDays, totalWorkouts, maxStreak, totalAct
                     <ScrollView
                         ref={gridScroll}
                         horizontal
+                        nestedScrollEnabled
                         showsHorizontalScrollIndicator={false}
                         style={{ flex: 1 }}
                         onContentSizeChange={() => gridScroll.current?.scrollToEnd({ animated: false })}

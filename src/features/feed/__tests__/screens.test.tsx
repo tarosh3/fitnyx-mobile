@@ -6,7 +6,11 @@ import type { Post } from '@/src/lib/api/posts';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
+const mockReplace = jest.fn();
+const mockRouter = { push: mockPush, back: mockBack, canGoBack: () => true, canDismiss: () => true, dismissAll: jest.fn(), replace: mockReplace };
+const mockHistory = [{ id: 's7', plan_name: 'Push day', workout_date: '2026-12-08', started_at: '2026-12-08T07:00:00Z', completed_at: '2026-12-08T08:00:00Z', exercise_count: 5, total_sets: 16, exercises: [] }];
 const mockApi = {
+  createPost: jest.fn(),
   getFeed: jest.fn(),
   getUserPosts: jest.fn(),
   getPost: jest.fn(),
@@ -21,7 +25,7 @@ const mockApi = {
 jest.mock('expo-router', () => {
   const { useEffect } = require('react');
   return {
-    useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: jest.fn() }),
+    useRouter: () => mockRouter,
     usePathname: () => '/feed',
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
@@ -49,9 +53,14 @@ jest.mock('@/src/lib/cache', () => ({
   cacheSet: () => Promise.resolve(),
 }));
 jest.mock('@/src/lib/api', () => ({ isAuthError: () => false }));
+jest.mock('@/src/features/workouts/hooks', () => ({ ...jest.requireActual('@/src/features/workouts/hooks'), useWorkoutHistory: () => ({ data: mockHistory, loading: false }) }));
+jest.mock('@/src/features/roam/useRoamActivities', () => ({ useRoamActivities: () => ({ data: { data: [] }, loading: false }) }));
+jest.mock('@/src/features/feed/flag', () => ({ useSocialFeed: () => true }));
 jest.mock('@/src/lib/api/friends', () => ({ getFriends: () => mockApi.getFriends() }));
 jest.mock('@/src/lib/api/posts', () => new Proxy({}, { get: (_t, name) => (...a: unknown[]) => (mockApi as Record<string, jest.Mock>)[String(name)]?.(...a) }));
 
+import { useHomeFeed } from '../data';
+import { FeedPage } from '../FeedPage';
 import { FeedScreen } from '../FeedScreen';
 import { PostScreen } from '../PostScreen';
 
@@ -65,6 +74,8 @@ const post = (over: Partial<Post> = {}): Post => ({
   ...over,
 });
 
+const FriendsFeed = () => <FeedPage feed={useHomeFeed()} active />;
+
 beforeEach(() => {
   mockParams = {};
   Object.values(mockApi).forEach((f) => f.mockReset());
@@ -75,7 +86,7 @@ describe('Feed', () => {
   it('shows friends’ posts, gives props, and opens a post', async () => {
     mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
     mockApi.setPostProps.mockResolvedValue({ gave_props: true, props_count: 2 });
-    render(<FeedScreen />);
+    render(<FriendsFeed />);
     expect(await screen.findByText('Leg day')).toBeOnTheScreen();
     expect(screen.getByText('2 new PRs')).toBeOnTheScreen();
     expect(screen.getByText('100 kg × 6')).toBeOnTheScreen();
@@ -89,8 +100,8 @@ describe('Feed', () => {
   it('sends a user without friends to Find friends', async () => {
     mockApi.getFeed.mockResolvedValue({ data: [], next_cursor: null });
     mockApi.getFriends.mockResolvedValue({ friends: [], incoming_count: 0 });
-    render(<FeedScreen />);
-    fireEvent.press(await screen.findByTestId('feed-find-friends'));
+    render(<FriendsFeed />);
+    fireEvent.press(await screen.findByText('Find friends'));
     expect(mockPush).toHaveBeenCalledWith('/friends?tab=find');
   });
 
@@ -106,13 +117,31 @@ describe('Feed', () => {
   it('reports a post from its menu and hides it', async () => {
     mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
     mockApi.reportContent.mockResolvedValue(undefined);
-    render(<FeedScreen />);
+    render(<FriendsFeed />);
     fireEvent.press(await screen.findByTestId('post-menu-p1'));
     fireEvent.press(screen.getByTestId('post-menu-report'));
     fireEvent.press(screen.getByTestId('post-report-spam'));
     await waitFor(() => expect(mockApi.reportContent).toHaveBeenCalledWith({ post_id: 'p1', comment_id: undefined, reason: 'spam' }));
     expect(await screen.findByText('Thanks for telling us')).toBeOnTheScreen();
     expect(screen.queryByTestId('post-p1')).not.toBeOnTheScreen();
+  });
+
+  it('shares a workout from the feed, without leaving it', async () => {
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    mockApi.createPost.mockResolvedValue(post({ id: 'p7', mine: true }));
+    render(<FriendsFeed />);
+    fireEvent.press(await screen.findByTestId('feed-share'));
+    fireEvent.press(await screen.findByTestId('share-pick-s7'));
+    fireEvent.changeText(screen.getByTestId('share-caption'), 'New bench best');
+    fireEvent.press(screen.getByTestId('share-post'));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledWith(expect.objectContaining({ kind: 'workout', source_id: 's7', title: 'Push day', caption: 'New bench best', visibility: 'friends' })));
+    await waitFor(() => expect(mockApi.getFeed).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('share-caption')).not.toBeOnTheScreen();
+  });
+
+  it('sends /feed to Home’s Feed tab', () => {
+    render(<FeedScreen />);
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/', params: { tab: 'feed' } });
   });
 });
 

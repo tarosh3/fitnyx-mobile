@@ -1,27 +1,30 @@
 import { usePathname, useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
+import { Route } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useThemeColors } from '@/src/hooks/useThemeColors';
-import { FiloGlyph } from '@/src/components/art/FiloGlyph';
 import { haptic } from '@/src/lib/haptics';
 import { useAICoach } from '@/src/providers/AICoachProvider';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { useTheme } from '@/src/providers/ThemeProvider';
 import { motion, type } from '@/src/styles/tokens';
+import { reselectHome } from '@/src/features/dashboard/homeTabs';
 import { DockBackdrop } from './DockBackdrop';
 import { NavIcon, type NavIconName } from './NavIcon';
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_LIFT, bottomNavGap, dockBackdropHeight, isBottomNavRoute } from './bottomNavLayout';
 
 const destinations = [
-  { key: 'home', label: 'Home', href: '/', match: (p: string) => p === '/' || p === '/roam' || p.startsWith('/roam/') || p === '/arena' || p === '/notifications' || p === '/feed' || p.startsWith('/post/') },
+  { key: 'home', label: 'Home', href: '/', match: (p: string) => p === '/' || p === '/arena' || p === '/notifications' || p === '/feed' || p.startsWith('/post/') },
   { key: 'workouts', label: 'Workouts', href: '/workouts', match: (p: string) => p.startsWith('/workouts') || p.startsWith('/exercises') },
   { key: 'progress', label: 'Progress', href: '/dashboard', match: (p: string) => p === '/dashboard' || p.startsWith('/dashboard/') },
   { key: 'profile', label: 'Profile', href: '/me', match: (p: string) => p === '/me' || p.startsWith('/settings') || p === '/friends' },
 ] as const;
+/** The dock's raised centre. Filo has no dock button: the chat opens from Home (FiloCard). */
+const ROAM = '/roam';
 
 const SPRING = { damping: 20, stiffness: 320, mass: 0.7, reduceMotion: ReduceMotion.System };
 const DOCK_PADDING = 6;
@@ -36,7 +39,7 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { user, onboardingComplete } = useAuth();
-  const { openCenteredChat, isOpen: coachOpen } = useAICoach();
+  const { isOpen: coachOpen } = useAICoach();
   const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const lastNavTime = useRef(0);
@@ -55,7 +58,11 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
   }, []);
 
   const navigate = useCallback((href: string) => {
-    if (pathname === href) return;
+    if (pathname === href) {
+      // Home again: back to the top, or from Feed to Today.
+      if (href === '/') reselectHome();
+      return;
+    }
     const now = Date.now();
     if (now - lastNavTime.current < 300) return;
     lastNavTime.current = now;
@@ -109,7 +116,7 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
         bottom: gap, left: dockLeft + DOCK_PADDING, width: dockWidth - DOCK_PADDING * 2,
       }]}>
         {destinations.slice(0, 2).map(tab)}
-        <CoachAction onPress={() => { haptic.light(); openCenteredChat(); }} />
+        <RoamTab active={pathname === ROAM || pathname.startsWith(`${ROAM}/`)} onPress={() => navigate(ROAM)} />
         {destinations.slice(2).map(tab)}
       </View>
     </View>
@@ -140,29 +147,29 @@ function DockItem({ id, label, active, onPress }: {
           <Animated.View style={[styles.iconLayer, inactiveStyle]}><NavIcon name={id} size={24} color={c.nav.inactive} fill={c.nav.iconFill} /></Animated.View>
           <Animated.View style={[styles.iconLayer, selectedStyle]}><NavIcon name={id} size={24} color={c.primaryText} fill={c.primary} /></Animated.View>
         </View>
-        <Text accessible={false} numberOfLines={1} maxFontSizeMultiplier={1.2}
+        <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
           style={[styles.label, { color: active ? c.nav.active : c.nav.inactive, fontFamily: active ? type.weight.bold : type.weight.medium }]}>{label}</Text>
       </Animated.View>
     </Pressable>
   );
 }
 
-function CoachAction({ onPress }: { onPress: () => void }) {
+function RoamTab({ active, onPress }: { active: boolean; onPress: () => void }) {
   const c = useThemeColors();
   const press = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.value }] }));
   return (
-    <Pressable testID="nav-coach" accessibilityRole="button" accessibilityLabel="Open Filo, your AI coach"
-      accessibilityHint="Opens your fitness coach conversation" onPress={onPress}
+    <Pressable testID="nav-roam" accessibilityRole="tab" accessibilityLabel="Roam"
+      accessibilityHint="Track a run, walk or ride" accessibilityState={{ selected: active }} onPress={onPress}
       onPressIn={() => { press.value = withTiming(0.94, { duration: motion.duration.fast, reduceMotion: ReduceMotion.System }); }}
       onPressOut={() => { press.value = withSpring(1, SPRING); }}
-      style={[styles.tab, styles.coachTab]}>
-      <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.coachContent, pressStyle]}>
-        <View style={[styles.coachFab, { backgroundColor: c.primary, shadowColor: c.nav.shadow }]}>
-          <FiloGlyph size={30} color={c.primaryText} ink={c.primary} />
+      style={[styles.tab, styles.roamTab]}>
+      <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.roamContent, pressStyle]}>
+        <View style={[styles.roamFab, { backgroundColor: c.primary, shadowColor: c.nav.shadow, borderColor: active ? c.text : c.primary }]}>
+          <Route size={26} strokeWidth={2.2} color={c.primaryText} />
         </View>
-        <Text accessible={false} numberOfLines={1} maxFontSizeMultiplier={1.2}
-          style={[styles.label, { color: c.nav.coachInk, fontFamily: type.weight.medium }]}>Coach</Text>
+        <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
+          style={[styles.label, { color: active ? c.nav.active : c.nav.inactive, fontFamily: active ? type.weight.bold : type.weight.medium }]}>Roam</Text>
       </Animated.View>
     </Pressable>
   );
@@ -174,9 +181,9 @@ const styles = StyleSheet.create({
   glass: { borderRadius: 20, overflow: 'hidden' },
   row: { position: 'absolute', height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_LIFT, flexDirection: 'row', alignItems: 'flex-end' },
   tab: { flex: 1, height: BOTTOM_NAV_HEIGHT, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  coachTab: { height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_LIFT },
-  coachContent: { width: '100%', height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_LIFT, alignItems: 'center', gap: 2 },
-  coachFab: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  roamTab: { height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_LIFT },
+  roamContent: { width: '100%', height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_LIFT, alignItems: 'center', gap: 2 },
+  roamFab: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   tabContent: { width: '100%', height: BOTTOM_NAV_HEIGHT, alignItems: 'center', paddingTop: 6, gap: 2 },
   iconStage: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
   iconLayer: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },

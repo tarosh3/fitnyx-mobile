@@ -3,11 +3,11 @@ import React from 'react';
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
 import { Screen } from '@/src/components/ui/Screen';
 import { AuthLanding } from '@/src/features/auth/AuthLanding';
-import { MobileHome } from '@/src/features/dashboard/MobileHome';
+import { HomeScreen } from '@/src/features/dashboard/HomeScreen';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
 
-export default function HomeScreen() {
+export default function HomeRoute() {
   const palette = useThemeColors();
   const { user, loading, onboardingComplete, avatarUrl, userProfile } = useAuth();
 
@@ -24,7 +24,7 @@ export default function HomeScreen() {
   }
 
   if (user) {
-    return <MobileHome user={user} avatarUrl={avatarUrl} userProfile={userProfile} />;
+    return <HomeScreen user={user} avatarUrl={avatarUrl} userProfile={userProfile} />;
   }
 
   return <AuthLanding />;

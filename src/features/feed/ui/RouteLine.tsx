@@ -17,12 +17,12 @@ export function RouteLine({ polyline, height }: { polyline: string; height: numb
   const first = pts[0];
   const last = pts[pts.length - 1];
   return (
-    <View onLayout={onLayout} style={[styles.box, { height, backgroundColor: c.surface }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View onLayout={onLayout} style={[styles.box, { height, backgroundColor: c.background }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {width > 0 && pts.length > 1 ? (
         <Svg width={width} height={height}>
           <Polyline points={attr} fill="none" stroke={c.primary} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
-          <Circle cx={first[0]} cy={first[1]} r={5} fill={c.primary} stroke={c.surface} strokeWidth={2} />
-          <Circle cx={last[0]} cy={last[1]} r={5} fill={c.text} stroke={c.surface} strokeWidth={2} />
+          <Circle cx={first[0]} cy={first[1]} r={5} fill={c.primary} stroke={c.background} strokeWidth={2} />
+          <Circle cx={last[0]} cy={last[1]} r={5} fill={c.text} stroke={c.background} strokeWidth={2} />
         </Svg>
       ) : null}
     </View>
