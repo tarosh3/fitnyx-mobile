@@ -57,6 +57,7 @@ LogBox.ignoreLogs([
   'AuthRetryableFetchError',
 ]);
 
+import { handleHomeBack } from '@/src/features/dashboard/homeTabs';
 import { guardNavigation } from '@/src/lib/navigationGuard';
 import { rescheduleAll as rescheduleAllReminders } from '@/src/lib/reminders';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -180,6 +181,8 @@ function RootLayout() {
         return true;
       }
 
+      if (handleHomeBack()) return true; // Feed → Today first
+
       // On Home with nothing to go back to: require double tap to exit
       setTimeout(() => {
         currentCount = 0;
@@ -288,6 +291,7 @@ function ThemedStack() {
       <Stack.Screen name="diet/insights" />
       <Stack.Screen name="diet/setup" />
       <Stack.Screen name="workouts/index" options={{ animation: 'fade' }} />
+      <Stack.Screen name="roam/index" options={{ animation: 'fade' }} />
       <Stack.Screen name="workouts/routine/[id]" />
       <Stack.Screen name="workouts/routine/edit" />
       <Stack.Screen name="workouts/session/[id]" />

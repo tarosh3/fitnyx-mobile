@@ -15,6 +15,12 @@ Use case: illustration-story. Production asset for FitNyx, a premium fitness mob
 - **empty-community.png**: Two friendly abstract rounded figures leaning towards one another, joined by a soft mint arch and a small star. Welcoming companionship, no trophy or ranking.
 - **empty-start.png**: One small mint sprout emerging beside an open rounded doorway, a winding path passes through it towards a tiny star. An inviting first step.
 
+Feed (made in ChatGPT, 2026-12-15; trimmed to 720 px and palette-compressed):
+
+- **feed-friends.png**: Two friends side by side after training, one giving the other a light fist bump, a small mint flame glowing between their hands.
+- **feed-first-post.png**: A hand pinning a blank rounded card with a small winding route line on it to an open board, a small star beside it.
+- **feed-nothing-yet.png**: A pair of trainers next to a water bottle, an empty rounded photo frame leaning behind them, waiting to be filled.
+
 ## Filo
 
 Warm non-human mint seed character; leaf tuft, dark forest eyes, gentle smile, waving arm and forest-green scarf. Adult-friendly, compact silhouette. The small vector mark intentionally simplifies the face for navigation. Full character is used for welcome surfaces.

@@ -10,6 +10,9 @@ export const illustrations = {
   history: require('../../../assets/images/illustrations/empty-history.png'),
   community: require('../../../assets/images/illustrations/empty-community.png'),
   start: require('../../../assets/images/illustrations/empty-start.png'),
+  feedFriends: require('../../../assets/images/illustrations/feed-friends.png'),
+  feedFirstPost: require('../../../assets/images/illustrations/feed-first-post.png'),
+  feedNothingYet: require('../../../assets/images/illustrations/feed-nothing-yet.png'),
   filo: require('../../../assets/images/illustrations/filo.png'),
 };
 export type IllustrationName = keyof typeof illustrations;

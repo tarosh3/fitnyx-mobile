@@ -1,6 +1,7 @@
 import type { Post } from '@/src/lib/api/posts';
 import {
-  caughtUpIndex, describeLift, draftChanges, displayName, hasUnseen, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
+  shareables, unseenCount,
+  caughtUpIndex, describeLift, draftChanges, displayName, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
   propsLine, smartTitle, withPending,
 } from '../model';
 import { pendingFrom } from '../queue';
@@ -113,8 +114,8 @@ describe('feed model', () => {
     expect(caughtUpIndex(list, '2026-12-08T11:00:00Z')).toBe(1);
     expect(caughtUpIndex(list, '2026-12-08T13:00:00Z')).toBe(-1); // everything seen: no line on top
     expect(caughtUpIndex(list, null)).toBe(-1);
-    expect(hasUnseen(list, '2026-12-08T11:00:00Z')).toBe(true);
-    expect(hasUnseen([post({ mine: true, created_at: '2026-12-09T00:00:00Z' })], '2026-12-08T11:00:00Z')).toBe(false);
+    expect(unseenCount(list, '2026-12-08T11:00:00Z')).toBeGreaterThan(0);
+    expect(unseenCount([post({ mine: true, created_at: '2026-12-09T00:00:00Z' })], '2026-12-08T11:00:00Z')).toBe(0);
   });
 
   it('explains errors in plain words', () => {
@@ -128,5 +129,19 @@ describe('feed model', () => {
     expect(draftChanges(before, { ...before, title: ' Leg day ' })).toEqual({});
     expect(draftChanges(before, { ...before, caption: 'Felt good', visibility: 'only_me', showMap: false }))
       .toEqual({ caption: 'Felt good', visibility: 'only_me', show_map: false });
+  });
+});
+
+describe('shareables', () => {
+  const session = (over: object) => ({ id: 's1', plan_name: 'Leg day', workout_date: '2026-12-08', started_at: '2026-12-08T07:00:00Z', completed_at: '2026-12-08T08:00:00Z',
+    status: 'completed', total_duration_sec: 3600, exercise_count: 1, total_sets: 4, total_volume_kg: 100, exercises: [], ...over });
+  const roam = { id: 'r1', activity_type: 'run' as const, name: 'River loop', started_at: '2026-12-09T06:00:00Z', ended_at: '', local_date: '', elapsed_time_sec: 1900, moving_time_sec: 1860,
+    distance_m: 5230, avg_speed_mps: 2.8, max_speed_mps: 4, avg_pace_sec_per_km: 355, vehicle_distance_m: 0, vehicle_detected: false, xp_eligible: true, xp: 10 };
+  it('lists workouts and Roams newest first, skips empty or unfinished ones, and knows what is posted', () => {
+    const out = shareables([session({}), session({ id: 's2', total_sets: 0 }), session({ id: 's3', completed_at: null })], [roam], [post({ id: 'p9', mine: true, source_id: 's1' })]);
+    expect(out.map((x) => [x.id, x.title, x.facts, x.postId])).toEqual([
+      ['r1', 'River loop', '5.23 km · 31 min', undefined],
+      ['s1', 'Leg day', '1 exercise · 4 sets', 'p9'],
+    ]);
   });
 });

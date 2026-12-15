@@ -1,6 +1,6 @@
 import { Flame } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { Post } from '@/src/lib/api/posts';
@@ -16,6 +16,8 @@ const DOUBLE_TAP_MS = 280;
  */
 export function PostHero({ post, onOpen, onDoubleTap }: { post: Post; onOpen?: () => void; onDoubleTap: () => void }) {
   const c = useThemeColors();
+  // Large text: the name gets its own line, or only "Ba…" of it fits.
+  const large = useWindowDimensions().fontScale > 1.3;
   const last = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burst = useRef(new Animated.Value(0)).current;
@@ -48,12 +50,12 @@ export function PostHero({ post, onOpen, onDoubleTap }: { post: Post; onOpen?: (
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint="Double tap to give props"
       accessibilityLabel={route ? 'Route' : `Top exercises: ${lifts.map((l) => `${l.name}, ${describeLift(l)}`).join('; ')}`}
-      style={[styles.hero, { backgroundColor: c.surface }]}>
+      style={[styles.hero, { backgroundColor: c.background }]}>
       {route ? <RouteLine polyline={route} height={170} /> : (
         <View style={styles.lifts}>
           {lifts.map((l, i) => (
-            <View key={`${l.name}-${i}`} style={[styles.lift, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
-              <Text style={[styles.liftName, { color: c.text }]} numberOfLines={1}>{l.name}</Text>
+            <View key={`${l.name}-${i}`} style={[styles.lift, large && styles.liftLarge, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
+              <Text style={[styles.liftName, large && styles.liftNameLarge, { color: c.text }]} numberOfLines={1}>{l.name}</Text>
               <Text style={[styles.liftBest, { color: c.text }]}>{describeLift(l)}</Text>
               <Text style={[styles.liftSets, { color: c.mutedText }]}>{l.sets} {l.sets === 1 ? 'set' : 'sets'}</Text>
             </View>
@@ -77,8 +79,10 @@ const styles = StyleSheet.create({
   lifts: { paddingHorizontal: spacing.base, paddingVertical: spacing.sm },
   lift: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
   liftName: { flex: 1, fontFamily: type.weight.medium, fontSize: 15 },
+  liftLarge: { flexWrap: 'wrap', paddingVertical: spacing.sm },
+  liftNameLarge: { flexBasis: '100%' },
   liftBest: { fontFamily: type.weight.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
-  liftSets: { width: 52, textAlign: 'right', fontFamily: type.weight.regular, fontSize: 13 },
+  liftSets: { minWidth: 52, textAlign: 'right', fontFamily: type.weight.regular, fontSize: 13 },
   more: { fontFamily: type.weight.medium, fontSize: 13, paddingTop: spacing.xs, paddingBottom: spacing.xs },
   burst: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
 });

@@ -70,8 +70,6 @@ jest.mock('@/src/features/recap/ui/RecapHomeCard', () => ({ RecapHomeCard: () =>
 jest.mock('@/src/features/program/AdaptiveProgramCard', () => ({ AdaptiveProgramCard: () => null }));
 jest.mock('@/src/features/appConfig/ui/AppNoticeCard', () => ({ AppNoticeCard: () => null }));
 jest.mock('@/src/features/readiness/ui/ReadinessCard', () => ({ ReadinessCard: () => null }));
-jest.mock('@/src/features/notifications/ui/NotificationBell', () => ({ NotificationBell: () => null }));
-jest.mock('@/src/features/feed/ui/HomeFeed', () => ({ useHomeFeed: () => ({ on: false, posts: null, unseen: false }), FeedButton: () => null, FriendsFeedStrip: () => null }));
 jest.mock('../components/ActivityHeatmap', () => ({
   ActivityHeatmap: () => require('react').createElement(require('react-native').View, { testID: 'history-heatmap' }),
 }));
@@ -97,24 +95,17 @@ describe('MobileHome actions and data states', () => {
     mockGetDailyInsight.mockResolvedValue({ insight: 'A generated daily insight.' });
   });
 
-  it.each(['loading', 'error'] as const)('keeps daily shortcuts, profile, and coach usable during %s', (state) => {
+  it.each(['loading', 'error'] as const)('keeps daily shortcuts and coach usable during %s', (state) => {
     mockMetrics = { ...emptyMetrics(), [state]: true };
     const screen = render(<MobileHome user={user} />);
 
     for (const [id, route] of [
-      ['home-roam', '/roam'],
       ['home-nutrition', '/diet'],
       ['home-water', '/water'],
     ]) {
       fireEvent.press(screen.getByTestId(id));
       expect(mockPush).toHaveBeenLastCalledWith(route);
     }
-    // The avatar opens the profile tab (not the edit form), resetting the stack like the dock.
-    mockCanDismiss.mockReturnValueOnce(true);
-    fireEvent.press(screen.getByTestId('home-profile'));
-    expect(mockDismissAll).toHaveBeenCalledTimes(1);
-    expect(mockReplace).toHaveBeenLastCalledWith('/me');
-    expect(mockPush).not.toHaveBeenCalledWith('/profile');
     fireEvent.press(screen.getByTestId('home-coach'));
     expect(mockOpenCoach).toHaveBeenCalledTimes(1);
     expect(mockSendMessage).not.toHaveBeenCalled();
@@ -129,7 +120,7 @@ describe('MobileHome actions and data states', () => {
     await act(async () => fireEvent.press(screen.getByTestId('home-retry')));
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('home-roam')).toBeTruthy();
+    expect(screen.getByTestId('home-nutrition')).toBeTruthy();
     expect(screen.getByTestId('home-coach')).toBeTruthy();
   });
 
@@ -158,20 +149,22 @@ describe('MobileHome actions and data states', () => {
     const screen = render(<MobileHome user={user} />);
 
     expect(screen.getByText(mockMetrics.dailyInsight)).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Coach insight. ${mockMetrics.dailyInsight}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Filo’s daily insight. ${mockMetrics.dailyInsight}` })).toBeTruthy();
     expect(mockCacheGet).not.toHaveBeenCalled();
     expect(mockGetDailyInsight).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('home-insight'));
-    expect(screen.getByRole('button', { name: `Coach insight. ${mockMetrics.dailyInsight}`, expanded: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Filo’s daily insight. ${mockMetrics.dailyInsight}`, expanded: true })).toBeTruthy();
     fireEvent.press(screen.getByTestId('home-coach'));
     expect(mockOpenCoach).toHaveBeenCalledTimes(1);
     expect(mockSendMessage).not.toHaveBeenCalled();
   });
 
-  it('leads with Roam and Nutrition (their only way in), then the workout, then detailed stats', () => {
+  it('leads with Filo and Nutrition (their only way in), then the workout, then detailed stats', () => {
     const screen = render(<MobileHome user={user} />);
     const actions = screen.getAllByRole('button').map((button) => button.props.testID);
-    expect(actions.indexOf('home-roam')).toBeLessThan(actions.indexOf('home-workout-card'));
+    expect(actions.indexOf('home-coach')).toBeGreaterThan(-1);
+    expect(actions.indexOf('home-coach')).toBeLessThan(actions.indexOf('home-nutrition'));
+    expect(actions).not.toContain('home-roam');
     expect(actions.indexOf('home-nutrition')).toBeLessThan(actions.indexOf('home-workout-card'));
     expect(actions.indexOf('home-workout-card')).toBeLessThan(actions.indexOf('home-view-stats'));
   });
@@ -184,7 +177,7 @@ describe('MobileHome actions and data states', () => {
     } };
     const screen = render(<MobileHome user={user} />);
     const actions = screen.getAllByRole('button').map((button) => button.props.testID);
-    expect(actions.indexOf('home-workout-card')).toBeLessThan(actions.indexOf('home-roam'));
+    expect(actions.indexOf('home-workout-card')).toBeLessThan(actions.indexOf('home-coach'));
     fireEvent.press(screen.getByTestId('home-workout-card'));
     expect(mockPush).toHaveBeenLastCalledWith('/workouts/session/resume-1');
     fireEvent.press(screen.getByTestId('home-nutrition'));
@@ -202,9 +195,9 @@ describe('MobileHome actions and data states', () => {
     mockTheme = theme;
     const dimensions = jest.spyOn(ReactNative, 'useWindowDimensions').mockReturnValue({ width: 320, height: 700, scale: 3, fontScale: 1.6 });
     const screen = render(<MobileHome user={{ ...user, user_metadata: { first_name: 'Alexandria Montgomery-Williams' } }} />);
-    expect(screen.getByText('Alexandria Montgomery-Williams')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('home-roam'));
-    expect(mockPush).toHaveBeenLastCalledWith('/roam');
+    expect(screen.getByText(/Alexandria Montgomery-Williams$/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('home-nutrition'));
+    expect(mockPush).toHaveBeenLastCalledWith('/diet');
     fireEvent.press(screen.getByTestId('home-water'));
     expect(mockPush).toHaveBeenLastCalledWith('/water');
     expect(screen.getByRole('progressbar', { name: 'Progress to level 2' })).toBeTruthy();

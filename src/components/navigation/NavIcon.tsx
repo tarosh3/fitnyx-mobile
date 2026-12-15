@@ -1,14 +1,12 @@
-import { FiloGlyph } from '@/src/components/art/FiloGlyph';
 import React from 'react';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
-export type NavIconName = 'home' | 'workouts' | 'progress' | 'profile' | 'coach';
+export type NavIconName = 'home' | 'workouts' | 'progress' | 'profile';
 
 /** A purpose-drawn, optically balanced family on a shared 32-point canvas. */
 export function NavIcon({ name, color, fill, size = 28 }: {
   name: NavIconName; color: string; fill: string; size?: number;
 }) {
-  if (name === 'coach') return <FiloGlyph size={size} />;
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
       <G stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">

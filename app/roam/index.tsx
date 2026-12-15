@@ -27,6 +27,7 @@ import { getRecordingFor } from '@/src/features/roam/recordingStore';
 import { useRoamActivities } from '@/src/features/roam/useRoamActivities';
 import { useRoamRecording } from '@/src/features/roam/useRoamRecording';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
+import { type as font } from '@/src/styles/tokens';
 import type { ActivitySummary } from '@/src/lib/api/activities';
 import { useAuth } from '@/src/providers/AuthProvider';
 
@@ -38,6 +39,9 @@ const TYPES: { label: string; value: ActivityType }[] = [
 export default function RoamScreen() {
   const palette = useThemeColors();
   const router = useRouter();
+  // Opened from the dock it is a tab (nothing underneath, so no back button);
+  // from Home's goals, cardio or the Arena it sits on top of that screen.
+  const [pushed] = useState(() => router.canGoBack());
   const { user } = useAuth();
   const { data, pending, loading, error, offline } = useRoamActivities(user?.id);
   const recording = useRoamRecording();
@@ -125,7 +129,12 @@ export default function RoamScreen() {
 
   return (
     <Screen scrollRef={scrollRef}>
-      <PageHeader title="ROAM" subtitle="RUN · WALK · RIDE" backTo="/" />
+      {pushed ? <PageHeader title="ROAM" subtitle="RUN · WALK · RIDE" backTo="/" /> : (
+        <View style={styles.tabHeader}>
+          <Text style={[styles.tabTitle, { color: palette.text }]} accessibilityRole="header">Roam</Text>
+          <Text style={[styles.tabSub, { color: palette.mutedText }]}>Run, walk or ride</Text>
+        </View>
+      )}
 
       <View style={styles.section}>
         {inProgress ? (
@@ -205,6 +214,9 @@ export default function RoamScreen() {
 }
 
 const styles = StyleSheet.create({
+  tabHeader: { marginBottom: 16 },
+  tabTitle: { fontFamily: font.weight.extrabold, fontSize: 34, letterSpacing: -1 },
+  tabSub: { fontFamily: font.weight.regular, fontSize: 15 },
   section: { gap: 12, marginBottom: 16 },
   hint: { fontSize: 12, textAlign: 'center' },
   heading: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 },

@@ -38,7 +38,7 @@ export const colors = {
     nav: {
       surface: '#1B1B1B', edge: '#303030', shadow: '#000000',
       inactive: '#A1A1AA', iconFill: '#292929', active: '#5FC793', activeFill: '#20382B',
-      coachInk: '#E4E4E7', coachFill: '#353535', coachLens: '#282828',
+      coachFill: '#353535', coachLens: '#282828',
     },
     /** Route colour by speed, slow → fast (Roam replay). */
     routeRamp: ['#4F7CFF', '#22C3D6', '#5fc793', '#F2C94C', '#FF7A45'],
@@ -96,7 +96,7 @@ export const colors = {
     nav: {
       surface: '#FFFFFF', edge: '#E4E4E7', shadow: '#000000',
       inactive: '#62626B', iconFill: '#F1F1F3', active: '#23734A', activeFill: '#E5F2EA',
-      coachInk: '#27272A', coachFill: '#E4E4E7', coachLens: '#F1F1F3',
+      coachFill: '#E4E4E7', coachLens: '#F1F1F3',
     },
     routeRamp: ['#2F5BEA', '#0E9FB5', '#2E9E68', '#E0A800', '#F0582A'],
     destructive: '#DC2626',

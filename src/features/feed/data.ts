@@ -5,7 +5,8 @@ import { getComments, getFeed, getMutes, getPost, getUserPosts, type Post, type 
 import { cacheGetStale, cacheKeys, cacheSet } from '@/src/lib/cache';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 import { useAuth } from '@/src/providers/AuthProvider';
-import { newestAt, pendingComment, withPending } from './model';
+import { useSocialFeed } from './flag';
+import { newestAt, pendingComment, unseenCount, withPending } from './model';
 import { pendingPostChanges, type PendingPostChanges } from './queue';
 
 // One post can be on screen twice (feed + its page): a change made on one
@@ -149,6 +150,8 @@ export function useFeedSeen() {
   const { user } = useAuth();
   const key = user ? cacheKeys.feedSeen(user.id) : null;
   const [seenAt, setSeenAt] = useState<string | null | undefined>(undefined);
+  const seenRef = useRef(seenAt);
+  seenRef.current = seenAt;
   useFocusEffect(useCallback(() => {
     if (!key) return;
     cacheGetStale<string>(key).then((v) => setSeenAt(v ?? null));
@@ -156,10 +159,23 @@ export function useFeedSeen() {
   const mark = useCallback((posts: Post[]) => {
     const at = newestAt(posts);
     if (!key || !at) return;
+    // Only ever forward: deleting the newest post must not make older ones "new" again.
+    if (seenRef.current && seenRef.current >= at) return;
+    setSeenAt(at);
     cacheSet(key, at, 0).catch(() => undefined);
   }, [key]);
   return { seenAt, mark };
 }
+
+/** Home's one read of the feed: the list, and how many friends' posts are new since the last look. */
+export function useHomeFeed() {
+  const on = useSocialFeed();
+  const list = useFeed(on);
+  const { seenAt, mark } = useFeedSeen();
+  const unseen = on && list.posts && seenAt !== undefined ? unseenCount(list.posts, seenAt) : 0;
+  return { on, list, seenAt, mark, unseen };
+}
+export type HomeFeed = ReturnType<typeof useHomeFeed>;
 
 /** One post: saved copy at once, then the server's. notFound once the server says it's gone or hidden. */
 export function usePost(id: string) {
