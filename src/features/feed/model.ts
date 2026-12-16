@@ -37,13 +37,27 @@ export function smartTitle(base: string, prCount: number): string {
   return prCount > 0 ? `${name} · ${prCount} PR${prCount === 1 ? '' : 's'}`.slice(0, MAX_TITLE) : name.slice(0, MAX_TITLE);
 }
 
+/** Smart titles already include the record count. Keep that number in the
+ * badge once, without rewriting custom titles or the original post. */
+export function coverTitle(post: Pick<Post, 'title' | 'kind' | 'roam' | 'workout' | 'pr_count'>): string {
+  const title = postTitle(post);
+  if (!post.pr_count) return title;
+  const suffix = ` · ${post.pr_count} PR${post.pr_count === 1 ? '' : 's'}`;
+  return title.endsWith(suffix) && title.length > suffix.length ? title.slice(0, -suffix.length) : title;
+}
+
 export interface Stat { value: string; label: string }
 
 const km = (m: number) => (m / 1000).toFixed(m >= 100000 ? 0 : m >= 10000 ? 1 : 2);
 const minutes = (sec: number) => {
   if (sec >= 3600) return formatClock(sec);
-  return sec < 60 ? `${Math.max(0, Math.round(sec))}s` : `${Math.round(sec / 60)}m`;
+  return sec < 60 ? `${Math.max(0, Math.round(sec))} s` : `${Math.round(sec / 60)} min`;
 };
+
+/** About more than three lines on a card: show three and "Read more". */
+export function isLongCaption(caption: string): boolean {
+  return caption.length > 150 || caption.split('\n').length > 3;
+}
 
 /** How long ago a post or comment was made. Spelled out: a bare "3m" next to distances reads as metres. */
 export function postAge(iso: string, now = new Date()): string {
@@ -54,7 +68,7 @@ export function postAge(iso: string, now = new Date()): string {
   if (sec < 7 * 86400) return `${Math.floor(sec / 86400)} d ago`;
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
-const tonnes = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`);
+const volume = (kg: number) => `${Math.round(kg).toLocaleString('en-US')} kg`;
 
 /** The three numbers on a card. */
 export function postStats(post: Pick<Post, 'roam' | 'workout'>): Stat[] {
@@ -74,9 +88,22 @@ export function postStats(post: Pick<Post, 'roam' | 'workout'>): Stat[] {
   if (!w) return [];
   return [
     { value: minutes(w.duration_sec), label: 'Time' },
-    w.volume_kg > 0 ? { value: tonnes(w.volume_kg), label: 'Volume' } : { value: String(w.exercise_count), label: 'Exercises' },
+    w.volume_kg > 0 ? { value: volume(w.volume_kg), label: 'Volume' } : { value: String(w.exercise_count), label: 'Exercises' },
     { value: String(w.sets), label: 'Sets' },
   ];
+}
+
+/** The picture's numbers: the one that matters most, then the other two. */
+export function heroStats(post: Pick<Post, 'roam' | 'workout'>): { main: Stat; rest: Stat[] } | null {
+  const all = postStats(post);
+  if (!all.length) return null;
+  const main = post.roam ? 0 : 1; // distance; volume (or exercises)
+  return { main: all[main], rest: all.filter((_, i) => i !== main) };
+}
+
+/** Every exercise of a posted workout, the best first. */
+export function postLifts(post: Pick<Post, 'workout'>): PostLift[] {
+  return [...(post.workout?.top ?? []), ...(post.workout?.more ?? [])];
 }
 
 /** The one thing worth shouting about, or null: records first, then Grit, then a big day. */
@@ -129,7 +156,8 @@ export function withPending(post: Post, pending: PendingPostChanges): Post {
     next = { ...next, gave_props: props, props_count: Math.max(0, next.props_count + (props ? 1 : -1)) };
   }
   const deleted = next.preview_comments.filter((c) => pending.deletedComments.has(c.id)).length;
-  const queued = pending.comments.get(post.id)?.length ?? 0;
+  // A copy saved on this phone may already hold the waiting comment (under its client id).
+  const queued = (pending.comments.get(post.id) ?? []).filter((q) => !next.preview_comments.some((c) => c.id === q.clientCommentId)).length;
   if (deleted || queued) {
     next = {
       ...next,
@@ -214,6 +242,7 @@ export function postErrorMessage(error: unknown): string {
     case 'CAPTION_TOO_LONG': return `Keep the caption under ${MAX_CAPTION} characters.`;
     case 'COMMENT_TOO_LONG': return `Keep comments under ${MAX_COMMENT} characters.`;
     case 'COMMENT_EMPTY': return 'Write something first.';
+    case 'COMMENT_REPEAT': return 'You just said that. Try other words.';
   }
   if (e.status === 429) return 'Slow down a little — try again in a while.';
   return 'Something went wrong. Try again.';

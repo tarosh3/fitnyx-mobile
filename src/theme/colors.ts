@@ -19,6 +19,16 @@ export const share = {
   },
 } as const;
 
+/** The picture on a post, one tone per kind (same in both themes, like `hero`): green moves, teal rides, charcoal lifts. */
+const feed = {
+  stride: { from: '#248463', to: '#092821', accent: '#B5FF9D' },
+  ride: { from: '#176F89', to: '#082235', accent: '#91F0FF' },
+  workout: { from: '#314841', to: '#14201D', accent: '#A2EDC2' },
+  text: '#F7FBFF', muted: 'rgba(247,251,255,0.76)', line: 'rgba(255,255,255,0.12)', chip: 'rgba(255,255,255,0.14)',
+  /** Over the gym photo, so the words on it stay readable. */
+  photo: { side: ['rgba(5,12,11,0.76)', 'rgba(5,12,11,0.18)'], foot: 'rgba(6,15,13,0.96)' }, textShadow: 'rgba(0,0,0,0.4)',
+} as const;
+
 export const colors = {
   dark: {
     background: '#0A0A0A',
@@ -80,6 +90,7 @@ export const colors = {
     /** Daily goal rings: Roam distance, calories burned, steps. */
     goals: { distance: '#5fc793', burn: '#F2C14E', steps: '#8AAEFF', track: '#262626' },
     share,
+    feed,
   },
   light: {
     background: '#F7F7F8',
@@ -132,6 +143,7 @@ export const colors = {
     },
     goals: { distance: '#23734A', burn: '#A36A00', steps: '#2F5BEA', track: '#E9E9EC' },
     share,
+    feed,
   },
 } as const;
 

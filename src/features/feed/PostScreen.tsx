@@ -1,22 +1,24 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Dimensions, Keyboard, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IllustratedEmpty } from '@/src/components/art/Illustration';
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { Screen } from '@/src/components/ui/Screen';
+import { Skeleton } from '@/src/components/ui/Skeleton';
 import { Empty } from '@/src/features/progress/ui/bits';
 import { useToastLift } from '@/src/features/workouts/ui/Toast';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { PostComment } from '@/src/lib/api/posts';
-import { spacing, type } from '@/src/styles/tokens';
+import { radii, spacing, type } from '@/src/styles/tokens';
 import { usePostActions } from './actions';
 import { useCommentActions } from './comments';
 import { useComments, useMe, usePost } from './data';
+import { commentKey } from './live';
 import { CommentComposer, CommentRow, QuickReplies } from './ui/Comments';
-import { PostCard } from './ui/PostCard';
+import { PostCard, type PostCardActions } from './ui/PostCard';
 import { PostMenu } from './ui/PostMenu';
 import { CommentMenu, PropsSheet } from './ui/PostSheets';
 
@@ -30,6 +32,7 @@ export function PostScreen() {
   const { post, notFound, failed: postFailed, refresh } = usePost(id);
   const { comments, setComments, failed, refresh: refreshComments } = useComments(id, me);
   const actions = usePostActions();
+  const { toggleProps, giveProps } = actions;
   const talk = useCommentActions(post, me, setComments);
   const [text, setText] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -56,12 +59,36 @@ export function PostScreen() {
     if (comment && post) setTimeout(() => inputRef.current?.focus(), 300);
   }, [comment, post?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = async (body: string) => {
-    if (await talk.send(body)) {
-      setText('');
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
-    }
+  const toEnd = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+  // It shows at once, so the box empties at once too; refused, the words come back (unless new ones are there).
+  const sendTyped = async () => {
+    const body = text;
+    setText('');
+    toEnd();
+    if (!(await talk.send(body))) setText((now) => now || body);
   };
+  const sendReply = (body: string) => {
+    toEnd();
+    talk.send(body);
+  };
+
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = async () => {
+    setRefreshing(true);
+    await Promise.all([refresh(), refreshComments()]);
+    setRefreshing(false);
+  };
+  // Reported from here: the sheet says thanks first, then the page closes.
+  const [reported, setReported] = useState(false);
+
+  const on = useMemo<PostCardActions>(() => ({
+    props: toggleProps,
+    doubleTap: giveProps,
+    givers: () => setPropsOpen(true),
+    menu: () => setMenuOpen(true),
+    comment: () => inputRef.current?.focus(),
+    author: (a) => router.push(`/feed?user_id=${a.id === me?.id ? 'me' : a.id}`),
+  }), [giveProps, me?.id, router, toggleProps]);
 
   if (notFound) {
     return (
@@ -75,24 +102,21 @@ export function PostScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={styles.content}>
       <PageHeader title="Post" backTo="/feed" />
-      <View style={styles.flex}>
+      <View style={styles.body}>
         {!post && postFailed ? (
           <IllustratedEmpty art="start" title="Couldn’t load this post" detail="Check your connection, then try again."
             action="Try again" onAction={() => { refresh(); refreshComments(); }} />
         ) : !post ? <BrandLoader style={styles.spinner} color={c.accent} /> : (
-          <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <PostCard full post={post} onProps={() => actions.toggleProps(post)} onDoubleTap={() => actions.giveProps(post)}
-              onMenu={() => setMenuOpen(true)} onComment={() => inputRef.current?.focus()} />
-            {post.props_count > 0 ? (
-              <Pressable testID="post-props-list" onPress={() => setPropsOpen(true)} accessibilityRole="button" hitSlop={6}>
-                <Text style={[styles.propsLine, { color: c.accent }]}>See who gave props ({post.props_count})</Text>
-              </Pressable>
-            ) : null}
+          <ScrollView ref={scrollRef} style={styles.page} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={c.primary} colors={[c.primary]} />}>
+            <PostCard full post={post} me={me} on={on} />
             <Text style={[styles.section, { color: c.text }]}>Comments</Text>
-            {comments == null ? (failed ? <Text style={[styles.muted, { color: c.mutedText }]}>Comments need a connection.</Text> : null)
+            {comments == null ? (failed ? <Text style={[styles.muted, { color: c.mutedText }]}>Comments need a connection.</Text>
+              : <CommentSkeletons count={Math.min(3, post.comment_count)} />)
               : comments.length === 0 ? <Text style={[styles.muted, { color: c.mutedText }]}>No comments yet. Say something nice.</Text>
                 : comments.map((cm) => (
-                  <CommentRow key={cm.id} comment={cm} mine={cm.author.id === me?.id} queued={talk.queued.has(cm.id)}
+                  <CommentRow key={commentKey(cm)} comment={cm} mine={cm.author.id === me?.id} queued={talk.queued.has(cm.id)} sending={talk.sending.has(cm.id)}
                     onLongPress={() => setCommentMenu(cm)} />
                 ))}
           </ScrollView>
@@ -100,13 +124,16 @@ export function PostScreen() {
         {post ? (
           <View onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
             style={[styles.bar, { borderTopColor: c.border, backgroundColor: c.background, paddingBottom: Math.max(keyboard, insets.bottom) + spacing.sm }]}>
-            <QuickReplies onPick={send} disabled={talk.sending} />
-            <CommentComposer ref={inputRef} value={text} onChange={setText} onSend={() => send(text)} sending={talk.sending} />
+            <QuickReplies onPick={sendReply} />
+            <CommentComposer ref={inputRef} value={text} onChange={setText} onSend={sendTyped} />
           </View>
         ) : null}
       </View>
 
-      <PostMenu post={menuOpen ? post : null} onClose={() => setMenuOpen(false)}
+      <PostMenu post={menuOpen ? post : null} onClose={() => {
+        setMenuOpen(false);
+        if (reported) router.back();
+      }}
         onEdit={async (p, changes) => !!(await actions.edit(p, changes))}
         onDelete={async (p) => {
           const ok = await actions.remove(p);
@@ -118,8 +145,12 @@ export function PostScreen() {
           if (ok) router.back();
           return ok;
         }}
-        onReport={(p, reason) => actions.report({ post: p }, reason)} />
-      {post ? <PropsSheet postId={post.id} visible={propsOpen} onClose={() => setPropsOpen(false)} /> : null}
+        onReport={async (p, reason) => {
+          const ok = await actions.report({ post: p }, reason);
+          if (ok) setReported(true);
+          return ok;
+        }} />
+      <PropsSheet postId={propsOpen && post ? post.id : null} onClose={() => setPropsOpen(false)} />
       <CommentMenu comment={commentMenu} onClose={() => setCommentMenu(null)}
         canDelete={!!commentMenu && (commentMenu.author.id === me?.id || !!post?.mine)}
         canReport={!!commentMenu && commentMenu.author.id !== me?.id && !talk.queued.has(commentMenu.id)}
@@ -128,12 +159,29 @@ export function PostScreen() {
   );
 }
 
+function CommentSkeletons({ count }: { count: number }) {
+  const c = useThemeColors();
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.waiting}>
+          <Skeleton width={32} height={32} radius={16} style={{ backgroundColor: c.card }} />
+          <Skeleton width={i % 2 ? '50%' : '66%'} height={56} radius={radii.lg} style={{ backgroundColor: c.card }} />
+        </View>
+      ))}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingBottom: 0, gap: spacing.md, flex: 1 },
+  content: { paddingBottom: 0, flex: 1 },
+  body: { flex: 1, marginTop: -14 }, // the post slides right under the header's line
   flex: { flex: 1 },
+  // Wider than the column by what the Props button hangs out: a ScrollView cuts off what's outside it.
+  page: { flex: 1, marginHorizontal: -spacing.sm },
   spinner: { marginTop: spacing.xl },
-  scroll: { gap: spacing.md, paddingBottom: spacing.xl },
-  propsLine: { fontFamily: type.weight.semibold, fontSize: 14 },
+  scroll: { gap: spacing.md, paddingHorizontal: spacing.sm, paddingTop: spacing.base, paddingBottom: spacing.xl },
+  waiting: { flexDirection: 'row', gap: spacing.sm },
   section: { fontFamily: type.weight.bold, fontSize: 17, marginTop: spacing.sm },
   muted: { fontFamily: type.weight.regular, fontSize: 14 },
   bar: { gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },

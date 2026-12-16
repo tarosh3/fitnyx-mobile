@@ -5,6 +5,7 @@ import {
 } from '@/src/lib/api/posts';
 import { addToOfflineQueue, getOfflineQueue, updateOfflineQueue, type OfflineMutation } from '@/src/lib/cache/indexeddb';
 import { isOfflineId, resolveId } from '@/src/lib/offline/offlineStore';
+import { markPosted } from './live';
 
 // Posts, props and comments made offline (or on a transient error) wait in the
 // offline queue; every one is idempotent server-side (client ids, PUT/DELETE
@@ -65,7 +66,9 @@ export async function publishPost(input: QueuedPost): Promise<PublishResult> {
   const { user_id: _, ...body } = input;
   if (!isLocalSourceId(input.source_id)) {
     try {
-      return { status: 'posted', post: await createPost(body) };
+      const post = await createPost(body);
+      markPosted();
+      return { status: 'posted', post };
     } catch (error) {
       const e = error as { status?: number; code?: string; data?: { post?: Post } };
       if (e.status === 409 && e.code === 'ALREADY_POSTED' && e.data?.post) return { status: 'exists', post: e.data.post };
@@ -79,15 +82,15 @@ export async function publishPost(input: QueuedPost): Promise<PublishResult> {
 }
 
 /** Gives or takes back props. The newest tap wins: an older queued one is dropped. */
-export async function sendProps(postId: string, on: boolean): Promise<'sent' | 'queued'> {
+export async function sendProps(postId: string, on: boolean): Promise<{ queued: boolean; count: number | null }> {
   await updateOfflineQueue((queue) => queue.filter((m) => !(m.type === SET_PROPS && m.payload?.postId === postId)));
   try {
-    await setPostProps(postId, on);
-    return 'sent';
+    const res = await setPostProps(postId, on);
+    return { queued: false, count: res?.props_count ?? null };
   } catch (error) {
     if (!shouldQueue(error)) throw error;
     await addToOfflineQueue({ type: SET_PROPS, payload: { postId, on } });
-    return 'queued';
+    return { queued: true, count: null };
   }
 }
 

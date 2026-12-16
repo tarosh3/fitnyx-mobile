@@ -1,8 +1,8 @@
-import { usePathname, useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { Route } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,7 +12,7 @@ import { useAICoach } from '@/src/providers/AICoachProvider';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { useTheme } from '@/src/providers/ThemeProvider';
 import { motion, type } from '@/src/styles/tokens';
-import { reselectHome } from '@/src/features/dashboard/homeTabs';
+import { reselectHome, useFeedVisible } from '@/src/features/dashboard/homeTabs';
 import { DockBackdrop } from './DockBackdrop';
 import { NavIcon, type NavIconName } from './NavIcon';
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_LIFT, bottomNavGap, dockBackdropHeight, isBottomNavRoute } from './bottomNavLayout';
@@ -33,6 +33,8 @@ const DOCK_PADDING = 6;
 // Reduce Transparency swaps the frost for the opaque nav surface.
 export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> }) {
   const pathname = usePathname();
+  // /feed lists one person's posts: yours belong to Profile, a friend's to Home (opened from the feed).
+  const { user_id: postsOf } = useGlobalSearchParams<{ user_id?: string }>();
   const router = useRouter();
   const c = useThemeColors();
   const { theme } = useTheme();
@@ -42,6 +44,11 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
   const { isOpen: coachOpen } = useAICoach();
   const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
   const [reduceTransparency, setReduceTransparency] = useState(false);
+  // Android re-samples scrolling content for every blur layer. Use the
+  // opaque pill and edge fade on the two long post lists.
+  const feedVisible = useFeedVisible();
+  const androidFeed = Platform.OS === 'android' && (pathname === '/feed' || (pathname === '/' && feedVisible));
+  const solid = reduceTransparency || androidFeed;
   const lastNavTime = useRef(0);
 
   useEffect(() => {
@@ -71,6 +78,7 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
     router.replace(href as never);
   }, [pathname, router]);
 
+  const section = pathname === '/feed' && postsOf && postsOf !== 'me' && postsOf !== user?.id ? '/' : pathname;
   if (!user || !onboardingComplete || keyboardVisible || coachOpen || !isBottomNavRoute(pathname)) return null;
 
   const gap = bottomNavGap(insets.bottom);
@@ -84,20 +92,20 @@ export function BottomNav({ blurTarget }: { blurTarget?: RefObject<View | null> 
   const totalHeight = BOTTOM_NAV_HEIGHT;
 
   const tab = (item: typeof destinations[number]) => (
-    <DockItem key={item.key} id={item.key} label={item.label} active={item.match(pathname)}
+    <DockItem key={item.key} id={item.key} label={item.label} active={item.match(section)}
       onPress={() => navigate(item.href)} />
   );
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { height: totalHeight + gap + 24 }]}>
       {/* Content scrolled below the pill is softened; above and beside the pill it stays sharp. */}
-      <DockBackdrop height={dockBackdropHeight(insets.bottom)} blurTarget={blurTarget} reduceTransparency={reduceTransparency} />
+      <DockBackdrop height={androidFeed ? totalHeight + gap + 12 : dockBackdropHeight(insets.bottom)} blurTarget={blurTarget} reduceTransparency={solid} />
       <View testID="bottom-nav" pointerEvents="box-none" style={[styles.dock, {
         bottom: gap, left: dockLeft, width: dockWidth, height: totalHeight,
-        backgroundColor: reduceTransparency ? c.nav.surface : 'transparent',
+        backgroundColor: solid ? c.nav.surface : 'transparent',
         borderColor: c.nav.edge, shadowColor: c.nav.shadow,
       }]}>
-        {!reduceTransparency && (
+        {!solid && (
           <>
             {/* Frosted-glass pill: content behind the dock shows through, blurred. */}
             <BlurView pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glass]}

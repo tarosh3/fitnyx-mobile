@@ -20,7 +20,7 @@ export function NotificationBell() {
       <Bell size={21} color={c.text} strokeWidth={1.9} />
       {unread ? (
         <View style={[styles.badge, { backgroundColor: c.primary, borderColor: c.background }]}>
-          <Text style={[styles.badgeText, { color: c.primaryText }]}>{unread > 9 ? '9+' : unread}</Text>
+          <Text maxFontSizeMultiplier={1.1} style={[styles.badgeText, { color: c.primaryText }]}>{unread > 9 ? '9+' : unread}</Text>
         </View>
       ) : null}
     </Pressable>

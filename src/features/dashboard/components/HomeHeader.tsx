@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type LayoutRectangle } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/src/components/ui/Avatar';
@@ -23,8 +23,17 @@ export function HomeHeader({ tabs, tab, onSelect, position, unseen, avatarUrl, n
   const c = useThemeColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [rects, setRects] = useState<Partial<Record<HomeTab, LayoutRectangle>>>({});
-  const measured = tabs.length > 1 && tabs.every((t) => rects[t]);
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 350 && fontScale > 1.05;
+  const [lefts, setLefts] = useState<Partial<Record<HomeTab, number>>>({});
+  // Kept between renders. Rebuilt while the pages were still sliding (the unseen
+  // badge goes as Feed opens), it stopped following on Android: the bar was left
+  // halfway between the tabs.
+  const barX = useMemo(() => {
+    const xs = tabs.map((t) => lefts[t]);
+    if (xs.length < 2 || !xs.every((v) => v !== undefined)) return null;
+    return position.interpolate({ inputRange: xs.map((_, i) => i), outputRange: xs, extrapolate: 'clamp' });
+  }, [position, lefts, tabs]);
   return (
     <View style={[styles.header, { paddingTop: insets.top + spacing.xs, paddingLeft: Math.max(insets.left, spacing.base), paddingRight: Math.max(insets.right, spacing.base), backgroundColor: c.background }]}>
       <View style={styles.row}>
@@ -36,9 +45,9 @@ export function HomeHeader({ tabs, tab, onSelect, position, unseen, avatarUrl, n
               <Pressable key={t} testID={`home-tab-${t}`} onPress={() => onSelect(t)} disabled={tabs.length < 2} hitSlop={{ top: 8, bottom: 8 }}
                 accessibilityRole={tabs.length > 1 ? 'tab' : 'header'} accessibilityState={tabs.length > 1 ? { selected: on } : undefined}
                 accessibilityLabel={fresh ? `${LABEL[t]}, ${unseen} new ${unseen === 1 ? 'post' : 'posts'}` : LABEL[t]}
-                onLayout={(e) => { const { layout } = e.nativeEvent; setRects((r) => ({ ...r, [t]: layout })); }}
+                onLayout={(e) => { const { x } = e.nativeEvent.layout; setLefts((l) => (l[t] === x ? l : { ...l, [t]: x })); }}
                 style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-                <Text maxFontSizeMultiplier={1.2} style={[styles.label, { color: on ? c.text : c.mutedText }]}>{LABEL[t]}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.label, compact && styles.compact, { color: on ? c.text : c.mutedText }]}>{LABEL[t]}</Text>
                 {fresh ? (
                   <View testID="home-feed-new" style={[styles.badge, { backgroundColor: c.primary }]}>
                     <Text allowFontScaling={false} style={[styles.badgeText, { color: c.primaryText }]}>{unseen > 9 ? '9+' : unseen}</Text>
@@ -47,10 +56,8 @@ export function HomeHeader({ tabs, tab, onSelect, position, unseen, avatarUrl, n
               </Pressable>
             );
           })}
-          {measured ? (
-            <Animated.View pointerEvents="none" style={[styles.bar, { backgroundColor: c.accent, transform: [{
-              translateX: position.interpolate({ inputRange: tabs.map((_, i) => i), outputRange: tabs.map((t) => rects[t]!.x), extrapolate: 'clamp' }),
-            }] }]} />
+          {barX ? (
+            <Animated.View pointerEvents="none" style={[styles.bar, { backgroundColor: c.accent, transform: [{ translateX: barX }] }]} />
           ) : null}
         </View>
         <NotificationBell />
@@ -69,9 +76,10 @@ export function HomeHeader({ tabs, tab, onSelect, position, unseen, avatarUrl, n
 const styles = StyleSheet.create({
   header: { zIndex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, width: '100%', maxWidth: 600, alignSelf: 'center', minHeight: 56 },
-  tabs: { flex: 1, flexDirection: 'row', gap: spacing.lg },
+  tabs: { flex: 1, flexDirection: 'row', gap: spacing.base },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 6 },
-  label: { fontFamily: type.weight.extrabold, fontSize: 28, lineHeight: 36, letterSpacing: -0.9 },
+  label: { fontFamily: type.weight.extrabold, fontSize: 26, lineHeight: 34, letterSpacing: -0.8 },
+  compact: { fontSize: 21, lineHeight: 29 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: type.weight.extrabold, fontSize: type.size.micro },
   bar: { position: 'absolute', left: 0, bottom: 0, width: BAR, height: 4, borderRadius: 2 },
