@@ -20,7 +20,7 @@ jest.mock('@/src/lib/offline/offlineStore', () => ({
   isOfflineId: (id: string) => id.startsWith('offline-'),
 }));
 jest.mock('@/src/lib/workoutNotification', () => ({
-  NOTIFICATION_ID: 'active-workout', dismiss: jest.fn(), rememberOpenRequest: jest.fn(), showActiveWorkout: jest.fn(),
+  opensWorkout: (id?: string) => id === 'active-workout' || id === 'rest-done', dismiss: jest.fn(), rememberOpenRequest: jest.fn(), showActiveWorkout: jest.fn(),
 }));
 
 import '../notificationBackgroundHandler';

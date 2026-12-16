@@ -74,6 +74,7 @@ import * as SystemUI from 'expo-system-ui';
 
 import { AICoachChat } from '@/src/components/ai/AICoachChat';
 import { AppGate } from '@/src/features/appConfig/AppGate';
+import { UsageTracker } from '@/src/features/usage/UsageTracker';
 import { BackendKeepAlive } from '@/src/components/BackendKeepAlive';
 import { ActiveSessionIndicator } from '@/src/components/navigation/ActiveSessionIndicator';
 import { BottomNav } from '@/src/components/navigation/BottomNav';
@@ -248,6 +249,7 @@ function RootLayout() {
                       <DynamicStatusBar />
                       <BackendKeepAlive />
                       <SyncManager />
+                      <UsageTracker />
                       <RoamNotificationSync />
                       <BottomNav blurTarget={navBlurTarget} />
                       <ActiveSessionIndicator />

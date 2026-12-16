@@ -4,6 +4,7 @@ import { Calendar, Flame, Target, Trophy, Zap } from 'lucide-react-native';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import type { WeekStreak } from '@/src/features/progress/weekStreak';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { localDateKey } from '@/src/lib/api/workoutSessions';
 import { useTheme } from '@/src/providers/ThemeProvider';
@@ -60,15 +61,15 @@ function getIntensityBorder(count: number, theme: string): string {
 }
 
 interface ActivityHeatmapProps {
-    streakDays: number;
+    /** Weeks in a row with training; undefined until known. */
+    streak?: WeekStreak;
     /** All completed workouts (same period as totalActiveDays). */
     totalWorkouts: number;
-    maxStreak: number;
     totalActiveDays: number;
     activityDays: { get: (dateStr: string) => number | undefined };
 }
 
-export function ActivityHeatmap({ streakDays, totalWorkouts, maxStreak, totalActiveDays, activityDays }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activityDays }: ActivityHeatmapProps) {
     const palette = useThemeColors();
     const { theme } = useTheme();
     const styles = getStyles(palette, theme);
@@ -108,8 +109,8 @@ export function ActivityHeatmap({ streakDays, totalWorkouts, maxStreak, totalAct
     }, [weeks]);
 
     const statCards = [
-        { icon: Flame, label: 'Current Streak', value: `${streakDays}d`, color: '#FF6B35' },
-        { icon: Trophy, label: 'Best Streak', value: `${maxStreak}d`, color: '#FFD700' },
+        { icon: Flame, label: 'Current Streak', value: streak ? `${streak.current_weeks}w` : '–', color: '#FF6B35' },
+        { icon: Trophy, label: 'Best Streak', value: streak ? `${streak.best_weeks}w` : '–', color: '#FFD700' },
         { icon: Calendar, label: 'Active Days', value: `${totalActiveDays}`, color: NEON_LIME },
         { icon: Zap, label: 'This Week', value: `${thisWeekWorkouts}`, color: '#60A5FA' },
     ];
@@ -228,9 +229,9 @@ export function ActivityHeatmap({ streakDays, totalWorkouts, maxStreak, totalAct
                 {/* Legend */}
                 <View style={styles.legendRow}>
                     <Text style={styles.legendHint}>
-                        {streakDays > 0
-                            ? `You're on a ${streakDays}-day streak!`
-                            : 'Start a workout to build your streak'}
+                        {streak && streak.current_weeks > 0
+                            ? `You're on a ${streak.current_weeks}-week streak!`
+                            : 'Train once a week to build your streak'}
                     </Text>
                     <View style={styles.legend}>
                         <Text style={styles.legendText}>Less</Text>

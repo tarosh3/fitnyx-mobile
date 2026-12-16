@@ -27,7 +27,7 @@ import {
 } from '@/src/lib/offline/offlineStore';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 import * as WorkoutNotification from '@/src/lib/workoutNotification';
-import { retentionMetricsKey } from '@/src/hooks/queryKeys';
+import { progressKey, retentionMetricsKey } from '@/src/hooks/queryKeys';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { elapsedForSession } from '@/src/lib/workoutNotificationState';
 import { useWorkoutNotifications } from '@/src/hooks/useWorkoutNotifications';
@@ -229,6 +229,7 @@ export function WorkoutProvider({ children }: { children: React.ReactNode }) {
     if (endedSessionId.current && user?.id) {
       endedSessionId.current = null;
       queryClient.invalidateQueries({ queryKey: retentionMetricsKey(user.id) });
+      queryClient.invalidateQueries({ queryKey: progressKey });
     }
   }, [activeSession, user?.id, queryClient]);
 

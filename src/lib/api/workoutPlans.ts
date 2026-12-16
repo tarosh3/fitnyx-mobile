@@ -44,6 +44,8 @@ export interface WorkoutDayExercise {
   /** Targets for timed holds and cardio. */
   target_duration_sec?: number;
   target_distance_m?: number;
+  /** Neighbours with the same number are a superset. */
+  superset_group?: number | null;
   tempo?: string;
   rir?: number;
   created_at: string;

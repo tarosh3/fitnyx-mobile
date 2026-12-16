@@ -17,6 +17,7 @@ import Markdown from 'react-native-markdown-display';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FiloMark } from '@/src/components/ai/FiloMark';
+import { ReportAnswer } from '@/src/components/ai/ReportAnswer';
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { MAX_LONG_TEXT, sanitizeGeneralText } from '@/src/lib/validators';
@@ -221,6 +222,7 @@ export function AICoachChat() {
                         table: { borderColor: c.border }, tr: { borderColor: c.border },
                         hr: { backgroundColor: c.border },
                       }}>{message.content}</Markdown>
+                      {message.local ? null : <ReportAnswer text={message.content} />}
                     </View>
                   ))}
                   {isLoading || isSending ? <View accessibilityLiveRegion="polite" style={styles.thinking}>

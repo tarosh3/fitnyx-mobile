@@ -26,7 +26,6 @@ function emptyMetrics() {
     totalDays: 0,
     nextExercisesCount: 0,
     sessions: [],
-    streakDays: 0,
     level: 1,
     xp: 0,
     nextLevelXp: 1500,
@@ -37,10 +36,13 @@ function emptyMetrics() {
 
 let mockMetrics = emptyMetrics();
 let mockTheme: 'dark' | 'light' = 'dark';
+let mockSquad: import('@/src/lib/api/squads').SquadState | null = null;
 
-jest.mock('expo-router', () => ({ useIsFocused: () => true,
+jest.mock('expo-router', () => ({ useIsFocused: () => true, useFocusEffect: () => undefined,
   useRouter: () => ({ push: mockPush, replace: mockReplace, dismissAll: mockDismissAll, canDismiss: mockCanDismiss }),
 }));
+let mockStreak: { current_weeks: number; best_weeks: number; this_week: boolean } | undefined;
+jest.mock('@/src/features/progress/weekStreak', () => ({ useWeekStreak: () => mockStreak }));
 jest.mock('@/src/hooks/useRetentionMetrics', () => ({ useRetentionMetrics: () => mockMetrics }));
 jest.mock('@/src/providers/AICoachProvider', () => ({
   useAICoach: () => ({ openCenteredChat: mockOpenCoach, sendMessage: mockSendMessage }),
@@ -66,6 +68,7 @@ jest.mock('@/src/features/workouts/start', () => ({ startWorkout: jest.fn(() => 
 jest.mock('../components/PlanTodayCard', () => ({ PlanTodayCard: () => null }));
 jest.mock('@/src/features/goals/ui/TodayGoalsCard', () => ({ TodayGoalsCard: () => null }));
 jest.mock('@/src/features/arena/ui/ArenaHomeCard', () => ({ ArenaHomeCard: () => null }));
+jest.mock('@/src/features/squads/data', () => ({ useSquad: () => ({ state: mockSquad, today: '2026-12-16' }) }));
 jest.mock('@/src/features/recap/ui/RecapHomeCard', () => ({ RecapHomeCard: () => null }));
 jest.mock('@/src/features/program/AdaptiveProgramCard', () => ({ AdaptiveProgramCard: () => null }));
 jest.mock('@/src/features/appConfig/ui/AppNoticeCard', () => ({ AppNoticeCard: () => null }));
@@ -93,6 +96,28 @@ describe('MobileHome actions and data states', () => {
     mockTheme = 'dark';
     mockCacheGet.mockResolvedValue(null);
     mockGetDailyInsight.mockResolvedValue({ insight: 'A generated daily insight.' });
+  });
+
+  it('counts the streak in weeks, and shows none until it is known', () => {
+    mockStreak = undefined;
+    expect(render(<MobileHome user={user} />).queryByText(/streak|fresh start/i)).not.toBeOnTheScreen();
+    mockStreak = { current_weeks: 3, best_weeks: 5, this_week: true };
+    expect(render(<MobileHome user={user} />).getByText('3-week streak')).toBeOnTheScreen();
+    mockStreak = undefined;
+  });
+
+  it('shows one squad card: an invitation to answer, or the idea', () => {
+    mockSquad = { squad: null, invites: [] };
+    const idea = render(<MobileHome user={user} />);
+    expect(idea.getByText('Start a squad')).toBeOnTheScreen();
+    idea.unmount();
+    mockSquad = { squad: null, invites: [{ squad_id: 's', name: 'Crew', goal_days: 3, from: { id: 'a', username: 'anya', name: 'Anya', avatar_url: '' } }] };
+    const invited = render(<MobileHome user={user} />);
+    expect(invited.getAllByTestId('home-squad').length).toBe(1);
+    expect(invited.getByText('Anya wants you in their squad.')).toBeOnTheScreen();
+    fireEvent.press(invited.getByTestId('home-squad'));
+    expect(mockPush).toHaveBeenLastCalledWith('/squads');
+    mockSquad = null;
   });
 
   it.each(['loading', 'error'] as const)('keeps daily shortcuts and coach usable during %s', (state) => {

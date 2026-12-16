@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { formatGoal, GOAL_KINDS, GOAL_META, type GoalKind } from '@/src/features/goals/model';
 import { GOAL_ICONS } from '@/src/features/goals/ui/GoalRings';
 import { GoalStepper } from '@/src/features/goals/ui/GoalStepper';
+import { countUse } from '@/src/features/usage/store';
 import { Button } from '@/src/features/workouts/ui/Chrome';
 import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
@@ -36,6 +37,7 @@ export function ActivityGoalsSheet({ visible, goals, onSave, onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => { if (visible) countUse('goals'); }, [visible]);
   useEffect(() => {
     if (!visible) return;
     setDraft({ distance: goals?.daily_distance_m ?? null, burn: goals?.daily_burn_kcal ?? null, steps: goals?.daily_steps ?? null });

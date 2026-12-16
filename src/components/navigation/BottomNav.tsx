@@ -18,10 +18,10 @@ import { NavIcon, type NavIconName } from './NavIcon';
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_LIFT, bottomNavGap, dockBackdropHeight, isBottomNavRoute } from './bottomNavLayout';
 
 const destinations = [
-  { key: 'home', label: 'Home', href: '/', match: (p: string) => p === '/' || p === '/arena' || p === '/notifications' || p === '/feed' || p.startsWith('/post/') },
+  { key: 'home', label: 'Home', href: '/', match: (p: string) => p === '/' || p === '/arena' || p === '/squads' || p === '/notifications' || p.startsWith('/post/') },
   { key: 'workouts', label: 'Workouts', href: '/workouts', match: (p: string) => p.startsWith('/workouts') || p.startsWith('/exercises') },
   { key: 'progress', label: 'Progress', href: '/dashboard', match: (p: string) => p === '/dashboard' || p.startsWith('/dashboard/') },
-  { key: 'profile', label: 'Profile', href: '/me', match: (p: string) => p === '/me' || p.startsWith('/settings') || p === '/friends' },
+  { key: 'profile', label: 'Profile', href: '/me', match: (p: string) => p === '/me' || p.startsWith('/settings') || p === '/friends' || p === '/feed' },
 ] as const;
 /** The dock's raised centre. Filo has no dock button: the chat opens from Home (FiloCard). */
 const ROAM = '/roam';

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, Dumbbell } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { ChevronRight, Clock3, Dumbbell } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IllustratedEmpty } from '@/src/components/art/Illustration';
@@ -19,7 +19,7 @@ import { haptic } from '@/src/lib/haptics';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { postAge, postErrorMessage, shareables, type PostDraft, type Shareable } from '../model';
-import { publishPost } from '../queue';
+import { pendingPostChanges, publishPost } from '../queue';
 import { PostFields } from './EditPostForm';
 
 /** Share from the feed: pick a recent workout or Roam, add a few words, post. One sheet, two steps. */
@@ -48,16 +48,29 @@ function Pick({ posts, onPick, onClose }: { posts: Post[]; onPick: (s: Shareable
   const { user } = useAuth();
   const history = useWorkoutHistory();
   const roams = useRoamActivities(user?.id);
-  const items = shareables(history.data ?? [], roams.data?.data ?? [], posts);
+  // Shared while offline and not sent yet: not up for sharing a second time.
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    let alive = true;
+    pendingPostChanges().then((p) => { if (alive) setWaiting(new Set(p.posts.keys())); });
+    return () => { alive = false; };
+  }, []);
+  const items = shareables(history.data ?? [], roams.data?.data ?? [], posts, waiting);
   if (!items.length) {
-    return history.loading || roams.loading ? <ContentSkeleton variant="list" label="Loading your workouts and Roams" />
+    if (history.loading || roams.loading) return <ContentSkeleton variant="list" label="Loading your workouts and Roams" />;
+    // Couldn't look isn't the same as nothing there.
+    const unknown = (!history.data && history.failed) || (!roams.data && roams.error);
+    return unknown
+      ? <IllustratedEmpty art="start" title="Couldn’t load your activities" detail="Check your connection, then try again."
+          action="Try again" onAction={() => { history.refresh(); roams.refresh(); }} />
       : <IllustratedEmpty art="feedNothingYet" title="Nothing to share yet" detail="Finish a workout or a Roam, then share it with your friends." />;
   }
   return (
     <View>
       {items.map((it, i) => (
         <Pressable key={`${it.kind}-${it.id}`} testID={`share-pick-${it.id}`} accessibilityRole="button"
-          accessibilityLabel={`${it.title}, ${it.facts}, ${postAge(it.startedAt)}${it.postId ? ', already posted' : ''}`}
+          accessibilityLabel={`${it.title}, ${it.facts}, ${postAge(it.startedAt)}${it.postId ? ', already posted' : it.queued ? ', waiting to send' : ''}`}
+          disabled={it.queued}
           onPress={() => {
             if (!it.postId) return onPick(it);
             onClose();
@@ -71,7 +84,9 @@ function Pick({ posts, onPick, onClose }: { posts: Post[]; onPick: (s: Shareable
             <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{it.title}</Text>
             <Text style={[styles.meta, { color: c.mutedText }]} numberOfLines={1}>{it.facts} · {postAge(it.startedAt)}</Text>
           </View>
-          {it.postId ? <Text style={[styles.meta, { color: c.mutedText }]}>Posted</Text> : <ChevronRight size={20} color={c.mutedText} />}
+          {it.postId ? <Text style={[styles.meta, { color: c.mutedText }]}>Posted</Text>
+            : it.queued ? <View style={styles.waiting}><Clock3 size={14} color={c.mutedText} /><Text style={[styles.meta, { color: c.mutedText }]}>Waiting to send</Text></View>
+              : <ChevronRight size={20} color={c.mutedText} />}
         </Pressable>
       ))}
     </View>
@@ -130,5 +145,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { fontFamily: type.weight.semibold, fontSize: 16 },
   meta: { fontFamily: type.weight.regular, fontSize: 13 },
+  waiting: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   write: { gap: spacing.md },
 });

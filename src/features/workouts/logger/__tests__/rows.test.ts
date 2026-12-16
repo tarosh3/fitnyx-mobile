@@ -1,4 +1,4 @@
-import { beatsBest, blockDone, type Block, extraRowsAfterLog, nextSetNumber, pendingCount, pendingRows } from '../rows';
+import { beatsBest, blockDone, type Block, currentIndex, extraRowsAfterLog, nextInSuperset, nextSetNumber, nextUp, partnerWaits, pendingCount, pendingRows } from '../rows';
 
 const bench = { uuid: 'bench', title: 'Bench Press', tracking_type: 'weight_reps' } as never;
 const tread = { uuid: 'tread', title: 'Treadmill Run', tracking_type: 'cardio' } as never;
@@ -64,5 +64,47 @@ describe('logger rows', () => {
   it('numbers new sets after the highest logged one', () => {
     expect(nextSetNumber([{ set_index: 1 }, { set_index: 3 }])).toBe(4);
     expect(nextSetNumber([])).toBe(1);
+  });
+});
+
+describe('a superset takes turns', () => {
+  const a = (n: number) => block({ key: 'a', superset: 1, logs: Array.from({ length: n }, (_, i) => log(i + 1, 60, 10)) });
+  const b = (n: number) => block({ key: 'b', superset: 1, logs: Array.from({ length: n }, (_, i) => log(i + 1, 40, 12)) });
+  const alone = block({ key: 'c' });
+
+  it('goes A1, B1, then rest, A2, B2, then rest', () => {
+    expect(currentIndex([a(0), b(0), alone])).toBe(0);
+    expect(partnerWaits([a(0), b(0), alone], 0)).toBe(true); // logging A1: straight on to B1
+    expect(currentIndex([a(1), b(0), alone])).toBe(1);
+    expect(partnerWaits([a(1), b(0), alone], 1)).toBe(false); // logging B1 ends the round: rest
+    expect(currentIndex([a(1), b(1), alone])).toBe(0);
+    expect(currentIndex([a(3), b(3), alone])).toBe(2);
+  });
+
+  it('rests normally once the partner has no sets left', () => {
+    const short = block({ key: 'b', superset: 1, planned: { target_sets: 1 } as never, logs: [log(1, 40, 12)] });
+    expect(partnerWaits([a(1), short], 0)).toBe(false);
+    expect(currentIndex([a(1), short])).toBe(0);
+  });
+
+  it('starts from either side', () => {
+    expect(partnerWaits([a(0), b(0)], 1)).toBe(true);
+    expect(currentIndex([a(0), b(1)])).toBe(0);
+  });
+
+  it('stays with the superset the user opened, until it is done', () => {
+    const open = [alone, a(0), b(0)]; // `alone` comes first and isn't finished
+    expect(nextInSuperset(open, 1, log(1, 60, 10))).toBe(2);
+    expect(nextInSuperset([alone, a(1), b(0)], 2, log(1, 60, 10))).toBe(1);
+    expect(nextInSuperset([alone, a(3), b(2)], 2, log(3, 60, 10))).toBeNull();
+    expect(nextInSuperset(open, 0, log(1, 60, 10))).toBeNull();
+  });
+
+  it('says the partner is next', () => {
+    expect(nextUp([a(1), b(0)], () => 'x')).toBe('Bench Press · set 1 · x');
+    expect(nextUp([a(3), b(3)], () => 'x')).toBeNull();
+    expect(nextUp([a(1), b(1)], () => 'x', 1)).toBe('Bench Press · set 2 · x'); // the one on screen
+    expect(nextUp([a(1), b(3)], () => 'x', 1)).toBe('Bench Press · set 2 · x'); // it's done: the one that isn't
+    expect(partnerWaits([alone, alone], 0)).toBe(false);
   });
 });

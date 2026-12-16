@@ -10,9 +10,11 @@ interface PageHeaderProps {
   subtitle?: string;
   backTo?: string;
   onBackPress?: () => void;
+  /** An action on the right (about 38 pt wide, so the title keeps its place). */
+  right?: React.ReactNode;
 }
 
-export function PageHeader({ title, subtitle, backTo, onBackPress }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, backTo, onBackPress, right }: PageHeaderProps) {
   const palette = useThemeColors();
   const router = useRouter();
 
@@ -40,6 +42,9 @@ export function PageHeader({ title, subtitle, backTo, onBackPress }: PageHeaderP
     <View style={[styles.wrap, { borderColor: palette.border }]}> 
       <Pressable
         onPress={goBack}
+        accessibilityRole="button"
+        accessibilityLabel="Go back"
+        hitSlop={8}
         style={[styles.back, { backgroundColor: palette.card, borderColor: palette.border }]}
       >
         <ChevronLeft color={palette.text} size={20} />
@@ -48,7 +53,7 @@ export function PageHeader({ title, subtitle, backTo, onBackPress }: PageHeaderP
         <Text style={[styles.title, { color: palette.text }]}>{title}</Text>
         {subtitle ? <Text style={[styles.subtitle, { color: palette.mutedText }]}>{subtitle}</Text> : null}
       </View>
-      <View style={styles.placeholder} />
+      {right ?? <View style={styles.placeholder} />}
     </View>
   );
 }

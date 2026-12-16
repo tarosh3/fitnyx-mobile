@@ -55,5 +55,5 @@ export function canEnterCode(o: Pick<ReferralOverview, 'can_enter_code' | 'enter
 
 /** The text shared with a friend. */
 export function shareMessage(code: string): string {
-  return `Train with me on FitNyx. Sign up and enter my referral code ${code} under Settings → Refer friends.`;
+  return `Train with me on FitNyx. Get the app at https://fitnyx.in, then enter my referral code ${code} under Settings → Refer friends.`;
 }

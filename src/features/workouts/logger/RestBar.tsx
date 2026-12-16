@@ -1,13 +1,15 @@
 import { X } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
+import { ExactAlarmHint } from '@/src/features/workouts/logger/ExactAlarmHint';
 import { fmtClock } from '@/src/features/workouts/model';
 import { useToastLift } from '@/src/features/workouts/ui/Toast';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { haptic } from '@/src/lib/haptics';
+import { cancelRestAlert } from '@/src/lib/restAlert';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
 interface Props {
@@ -50,6 +52,8 @@ export function RestBar({ seconds, next, onDone, endTimestamp, onAdjust }: Props
   }, []);
 
   useEffect(() => {
+    // On screen this bar does the telling; the phone's alert is for a locked phone or another screen.
+    if (left <= 1 && AppState.currentState === 'active') void cancelRestAlert();
     if (left > 0) { buzzed.current = false; return; }
     if (!buzzed.current) { buzzed.current = true; haptic.success(); }
     // Through a ref: the logger re-renders every second with a new onDone, and restarting
@@ -108,6 +112,7 @@ export function RestBar({ seconds, next, onDone, endTimestamp, onAdjust }: Props
           </Pressable>
         </View>
       ) : null}
+      <ExactAlarmHint />
     </View>
   );
 }

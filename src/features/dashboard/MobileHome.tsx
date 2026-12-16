@@ -8,10 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppNoticeCard } from '@/src/features/appConfig/ui/AppNoticeCard';
 import { ArenaHomeCard } from '@/src/features/arena/ui/ArenaHomeCard';
+import { useWeekStreak } from '@/src/features/progress/weekStreak';
 import { RecapHomeCard } from '@/src/features/recap/ui/RecapHomeCard';
 import { TodayGoalsCard } from '@/src/features/goals/ui/TodayGoalsCard';
 import { ReadinessCard } from '@/src/features/readiness/ui/ReadinessCard';
 import { useActivityData } from '@/src/hooks/useActivityData';
+import { useReturnRefresh } from '@/src/hooks/useReturnRefresh';
 import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { getDailyInsight } from '@/src/lib/api/agent';
@@ -33,6 +35,8 @@ import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { HomeLevelProgress, HomeWeekSummary } from './components/HomeProgress';
 import { PlanTodayCard } from './components/PlanTodayCard';
 import { getRecentTraining } from './homeActivity';
+import { useSquad } from '@/src/features/squads/data';
+import { SquadHomeCard, squadIsActive } from '@/src/features/squads/ui/SquadHomeCard';
 
 interface MobileHomeProps {
   user: User;
@@ -50,6 +54,8 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
   const palette = useThemeColors();
   const insets = useSafeAreaInsets();
   const metrics = useRetentionMetrics(user.id);
+  const streak = useWeekStreak(user.id);
+  const { state: squad, today: squadToday } = useSquad();
   const activity = useActivityData(metrics.sessions);
   const recentTraining = getRecentTraining(metrics.sessions);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,6 +90,9 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
     })();
     return () => { cancelled = true; };
   }, [metrics.dailyInsight, metrics.loading, user.id]);
+
+  // Opened again hours later (or the next morning): the day on screen must be today's.
+  useReturnRefresh(metrics.refresh, 10 * 60_000);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -155,6 +164,8 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
         <ReadinessCard />
         <Entrance delay={70}><HomeShortcuts><PlanTodayCard /></HomeShortcuts></Entrance>
 
+        {/* A squad counts on you every day, so it sits up here; the pitch for one waits at the bottom. */}
+        {squad && squadIsActive(squad) ? <SquadHomeCard state={squad} today={squadToday} /> : null}
         <TodayGoalsCard />
 
         {!metrics.loading && !metrics.error && (
@@ -175,10 +186,12 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
             <View style={styles.section}>
               <View style={styles.todayRow}>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>Your progress</Text>
-                <View accessible style={styles.streak} accessibilityLabel={`${metrics.streakDays} day workout streak`}>
-                  <StreakPulse active={metrics.streakDays > 0}><Flame size={17} color={styles.accent.color} /></StreakPulse>
-                  <Text style={styles.streakText}>{metrics.streakDays > 0 ? `${metrics.streakDays}-day workout streak` : 'A fresh start'}</Text>
-                </View>
+                {streak ? (
+                  <View accessible style={styles.streak} accessibilityLabel={`${streak.current_weeks} week streak`}>
+                    <StreakPulse active={streak.current_weeks > 0}><Flame size={17} color={styles.accent.color} /></StreakPulse>
+                    <Text style={styles.streakText}>{streak.current_weeks > 0 ? `${streak.current_weeks}-week streak` : 'A fresh start'}</Text>
+                  </View>
+                ) : null}
               </View>
               <HomeLevelProgress level={metrics.level} xp={metrics.xp} nextLevelXp={metrics.nextLevelXp} progressPercent={metrics.levelProgress} />
             </View>
@@ -198,12 +211,13 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
             </Pressable>
             {historyOpen && (
               <View style={styles.history}>
-                <ActivityHeatmap streakDays={metrics.streakDays} totalWorkouts={activity.totalWorkouts} maxStreak={activity.maxStreak} totalActiveDays={activity.totalActiveDays} activityDays={activity.days} />
+                <ActivityHeatmap streak={streak} totalWorkouts={activity.totalWorkouts} totalActiveDays={activity.totalActiveDays} activityDays={activity.days} />
                 <Text style={styles.historyNote}>Based on your most recent workout history.</Text>
               </View>
             )}
           </>
         )}
+        {squad && !squadIsActive(squad) ? <SquadHomeCard state={squad} today={squadToday} /> : null}
         <ArenaHomeCard />
         </View>
       </View>

@@ -5,14 +5,14 @@ import type { FriendUser } from '@/src/lib/api/friends';
 
 export type NotificationKind =
   | 'friend_request' | 'friend_accepted' | 'overtaken' | 'referral_joined' | 'referral_qualified'
-  | 'post_props' | 'post_comment';
+  | 'post_props' | 'post_comment' | 'squad_invite' | 'squad_joined' | 'squad_nudge' | 'squad_hit';
 
 export interface AppNotification {
   id: string;
   kind: NotificationKind;
-  /** A friend, or someone who sent a request — so `name` is set when they have one. */
+  /** A friend, or someone who sent a request, so `name` is set when they have one (squad teammates: null unless friends). */
   actor: FriendUser;
-  /** overtaken: { board: 'grit' | 'stride' | 'ride', period: 'w<monday>' }. post_props / post_comment: { post_id, post_kind, comment_id? }. */
+  /** overtaken: { board: 'grit' | 'stride' | 'ride', period: 'w<monday>' }. post_props / post_comment: { post_id, post_kind, comment_id? }. squad_*: { squad: its name, left?: days }. */
   data: Record<string, string>;
   created_at: string;
   read: boolean;

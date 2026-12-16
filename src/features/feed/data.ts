@@ -2,11 +2,12 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getComments, getFeed, getMutes, getPost, getUserPosts, type Post, type PostAuthor, type PostComment, type PostPage } from '@/src/lib/api/posts';
+import { useReturnRefresh } from '@/src/hooks/useReturnRefresh';
 import { cacheGetStale, cacheKeys, cacheSet } from '@/src/lib/cache';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { useSocialFeed } from './flag';
-import { newestAt, pendingComment, unseenCount, withPending } from './model';
+import { newestAt, pendingComment, refreshedPages, unseenCount, withPending, type LoadedPosts } from './model';
 import { pendingPostChanges, type PendingPostChanges } from './queue';
 
 // One post can be on screen twice (feed + its page): a change made on one
@@ -60,12 +61,14 @@ export interface PostList {
 
 /**
  * A paged list of posts: the first page is saved on the phone (shown at once,
- * also offline) and refreshed on focus; later pages load on scroll. Taps and
+ * also offline) and refreshed on focus and on coming back to the app; later
+ * pages load on scroll and stay, so going back from a post keeps the place. Taps and
  * comments still in the offline queue are applied on top.
  */
 function usePostList(key: string | null, fetchPage: (before: string | null) => Promise<PostPage>): PostList {
-  const [posts, setPosts] = useState<Post[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [pages, setPages] = useState<LoadedPosts | null>(null);
+  const posts = pages?.posts ?? null;
+  const cursor = pages?.cursor ?? null;
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -79,8 +82,7 @@ function usePostList(key: string | null, fetchPage: (before: string | null) => P
     let alive = true;
     Promise.all([cacheGetStale<PostPage>(key), pendingPostChanges()]).then(([cached, pending]) => {
       if (alive && cached) {
-        setPosts((prev) => prev ?? merge(cached.data, pending));
-        setCursor((prev) => prev ?? cached.next_cursor);
+        setPages((prev) => prev ?? { posts: merge(cached.data, pending), cursor: cached.next_cursor });
       }
     });
     return () => {
@@ -92,8 +94,7 @@ function usePostList(key: string | null, fetchPage: (before: string | null) => P
     if (!key) return;
     try {
       const [page, pending] = await Promise.all([fetchRef.current(null), pendingPostChanges()]);
-      setPosts(merge(page.data, pending));
-      setCursor(page.next_cursor);
+      setPages((prev) => refreshedPages(prev, { posts: merge(page.data, pending), cursor: page.next_cursor }));
       setFailed(false);
       cacheSet(key, page, 0).catch(() => undefined);
     } catch {
@@ -108,11 +109,12 @@ function usePostList(key: string | null, fetchPage: (before: string | null) => P
     setLoadingMore(true);
     try {
       const [page, pending] = await Promise.all([fetchRef.current(cursor), pendingPostChanges()]);
-      setPosts((prev) => {
-        const seen = new Set((prev ?? []).map((p) => p.id));
-        return [...(prev ?? []), ...merge(page.data, pending).filter((p) => !seen.has(p.id))];
+      setPages((prev) => {
+        // A refresh started over meanwhile: this page no longer follows what's on screen.
+        if (prev?.cursor !== cursor) return prev;
+        const seen = new Set(prev.posts.map((p) => p.id));
+        return { posts: [...prev.posts, ...merge(page.data, pending).filter((p) => !seen.has(p.id))], cursor: page.next_cursor };
       });
-      setCursor(page.next_cursor);
     } catch {
       // Offline: stop here; pull to refresh tries again.
     } finally {
@@ -123,12 +125,13 @@ function usePostList(key: string | null, fetchPage: (before: string | null) => P
   useFocusEffect(useCallback(() => {
     refresh();
   }, [refresh]));
+  useReturnRefresh(refresh);
 
   useEffect(() => onOfflineSync(() => {
     refresh();
   }), [refresh]);
 
-  usePostEvents((e) => setPosts((prev) => (prev ? applyEvent(prev, e) : prev)));
+  usePostEvents((e) => setPages((prev) => (prev ? { ...prev, posts: applyEvent(prev.posts, e) } : prev)));
 
   return { posts, loading, failed, loadingMore, hasMore: !!cursor, refresh, loadMore };
 }
@@ -177,6 +180,14 @@ export function useHomeFeed() {
 }
 export type HomeFeed = ReturnType<typeof useHomeFeed>;
 
+/** A post as last opened here, else as it was in the saved feed (so it opens offline the first time too). */
+async function savedPost(userId: string, id: string): Promise<Post | null> {
+  const opened = await cacheGetStale<Post>(cacheKeys.post(userId, id));
+  if (opened) return opened;
+  const feed = await cacheGetStale<PostPage>(cacheKeys.feed(userId));
+  return feed?.data.find((p) => p.id === id) ?? null;
+}
+
 /** One post: saved copy at once, then the server's. notFound once the server says it's gone or hidden. */
 export function usePost(id: string) {
   const { user } = useAuth();
@@ -186,15 +197,15 @@ export function usePost(id: string) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!key) return;
+    if (!key || !user) return;
     let alive = true;
-    Promise.all([cacheGetStale<Post>(key), pendingPostChanges()]).then(([cached, pending]) => {
+    Promise.all([savedPost(user.id, id), pendingPostChanges()]).then(([cached, pending]) => {
       if (alive && cached) setPost((prev) => prev ?? withPending(cached, pending));
     });
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = useCallback(async () => {
     if (!key) return;

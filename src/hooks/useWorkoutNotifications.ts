@@ -1,4 +1,5 @@
-import { subscribeWorkoutDetails } from '@/src/lib/workoutActivityDetails';
+import { getWorkoutDetails, subscribeWorkoutDetails } from '@/src/lib/workoutActivityDetails';
+import { cancelRestAlert, syncRestAlert } from '@/src/lib/restAlert';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
@@ -19,12 +20,15 @@ export function useWorkoutNotifications(props: Props) {
     // A restored native activity must survive the initial session lookup.
     if (props.loading) return;
     if (props.activeSession) void notification.showActiveWorkout(props.activeSession);
-    else void notification.dismiss();
+    else { void notification.dismiss(); void cancelRestAlert(); }
   }, [props.loading, props.activeSession?.id, props.activeSession?.status, props.activeSession?.total_duration_sec, props.activeSession?.last_resumed_at]);
 
   useEffect(() => subscribeWorkoutDetails(() => {
     const current = latest.current;
-    if (!current.loading && current.activeSession) void notification.showActiveWorkout(current.activeSession);
+    if (current.loading || !current.activeSession) return;
+    void notification.showActiveWorkout(current.activeSession);
+    const { restEnd, restNext } = getWorkoutDetails(current.activeSession.id);
+    void syncRestAlert(current.activeSession.id, restEnd, restNext);
   }), []);
 
   useEffect(() => {

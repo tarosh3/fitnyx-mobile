@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useFeatureFlag } from '@/src/features/appConfig/store';
 import { usePlan } from '@/src/features/plan/data';
+import { useWeekStreak } from '@/src/features/progress/weekStreak';
 import { AdaptiveProgramCard } from '@/src/features/program/AdaptiveProgramCard';
 import { isTrainingDay } from '@/src/features/plan/model';
 import { fmtVolume, plural } from '@/src/features/workouts/model';
@@ -38,6 +39,7 @@ export function TrainTab({ userId, onSeeHistory }: { userId: string; onSeeHistor
   const { activeSession, setActiveSession } = useWorkout();
   const adaptive = useFeatureFlag('adaptive_program', true);
 
+  const streak = useWeekStreak(userId);
   const sessions = metrics.sessions ?? [];
   const today = localDateKey(new Date());
   const month = today.slice(0, 7);
@@ -97,7 +99,7 @@ export function TrainTab({ userId, onSeeHistory }: { userId: string; onSeeHistor
           <QuickStart onEmpty={() => (activeSession ? router.push(`/workouts/session/${activeSession.id}`) : start())} onCardio={() => router.push('/cardio')} />
           <Challenges
             monthWorkouts={sessions.filter((s) => s.workout_date.startsWith(month) && s.status === 'completed').length}
-            streak={metrics.streakDays}
+            streakWeeks={streak?.current_weeks ?? 0}
             level={metrics.level}
             levelProgress={metrics.levelProgress}
             xpToNext={Math.max(0, metrics.nextLevelXp - metrics.xp)}

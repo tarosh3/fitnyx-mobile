@@ -30,6 +30,7 @@ jest.mock('@/src/lib/api/workoutSessions', () => ({
   getActiveSession: jest.fn(async () => ({ active: false, session: null })),
 }));
 jest.mock('@/src/lib/api', () => ({ isAuthError: () => false }));
+jest.mock('@/src/lib/restAlert', () => ({ cancelRestAlert: jest.fn(async () => {}), syncRestAlert: jest.fn(async () => {}) }));
 jest.mock('@/src/lib/workoutNotification', () => ({
   initialize: jest.fn(async () => {}),
   consumeOpenRequest: jest.fn(async () => null),

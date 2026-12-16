@@ -6,6 +6,7 @@ import { Animated, type FlatList, type NativeScrollEvent, type NativeSyntheticEv
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { FeedPage } from '@/src/features/feed/FeedPage';
 import { useHomeFeed } from '@/src/features/feed/data';
+import { countUse } from '@/src/features/usage/store';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { haptic } from '@/src/lib/haptics';
 import type { Post } from '@/src/lib/api/posts';
@@ -40,6 +41,8 @@ export function HomeScreen({ user, avatarUrl, userProfile }: { user: User; avata
     setTab(next);
     pager.current?.scrollTo({ x: next === 'feed' ? width : 0, animated });
   }, [width]);
+
+  useEffect(() => { if (tab === 'feed') countUse('feed'); }, [tab]);
 
   const tabRef = useRef(tab);
   tabRef.current = tab;

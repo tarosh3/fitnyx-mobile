@@ -5,10 +5,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { useRoutines } from '@/src/features/workouts/hooks';
 import { describeTarget, partOf, plural, trackingOf } from '@/src/features/workouts/model';
+import { supersetLabel, supersetPlace } from '@/src/features/workouts/supersets';
 import { startWorkout } from '@/src/features/workouts/start';
 import { estMinutes } from '@/src/features/workouts/train/TrainHero';
 import { BottomBar, Button, IconButton, TopBar, useBottomBarSpace } from '@/src/features/workouts/ui/Chrome';
 import { ExerciseThumb } from '@/src/features/workouts/ui/ExerciseThumb';
+import { SupersetTag } from '@/src/features/workouts/ui/SupersetTag';
 import { PartChip, Pill } from '@/src/features/workouts/ui/bits';
 import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useToast } from '@/src/features/workouts/ui/Toast';
@@ -46,6 +48,7 @@ export default function RoutineScreen() {
     );
   }
 
+  const groups = routine.exercises.map((e) => e.superset_group ?? null);
   const parts = Array.from(new Set(routine.exercises.map((e) => partOf(e.exercise))));
   const start = async () => {
     if (activeSession) return router.push(`/workouts/session/${activeSession.id}`);
@@ -84,18 +87,22 @@ export default function RoutineScreen() {
         </View>
         <Text style={[styles.section, { color: c.text }]}>{plural(routine.exercises.length, 'exercise')}</Text>
         <View style={[styles.list, { backgroundColor: c.card, borderColor: c.border }]}>
-          {routine.exercises.map((e, i) => (
+          {routine.exercises.map((e, i) => {
+            const place = supersetPlace(groups, i);
+            return (
             <Pressable key={e.id} onPress={() => router.push(`/workouts/exercise/${e.exercise_uuid}`)} accessibilityRole="button"
-              accessibilityLabel={`${e.exercise?.title ?? 'Exercise'}, ${describeTarget(trackingOf(e.exercise), e)}. How to do it`}
+              accessibilityLabel={`${place ? `${supersetLabel(place)}. ` : ''}${e.exercise?.title ?? 'Exercise'}, ${describeTarget(trackingOf(e.exercise), e)}. How to do it`}
               style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }, pressed && { opacity: 0.7 }]}>
               <ExerciseThumb exercise={e.exercise} />
               <View style={styles.grow}>
+                {place ? <SupersetTag place={place} /> : null}
                 <Text style={[styles.name, { color: c.text }]} numberOfLines={2}>{e.exercise?.title ?? 'Exercise'}</Text>
                 <Text style={[styles.meta, { color: c.mutedText }]}>{describeTarget(trackingOf(e.exercise), e)}</Text>
               </View>
               <BookOpen size={20} color={c.mutedText} />
             </Pressable>
-          ))}
+            );
+          })}
         </View>
         <Text style={[styles.hint, { color: c.mutedText }]}>Tap an exercise to see how to do it.</Text>
         <Pressable onPress={() => setConfirmDelete(true)} accessibilityRole="button" style={styles.delete}>

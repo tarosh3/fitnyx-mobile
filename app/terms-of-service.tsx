@@ -25,7 +25,7 @@ const TERMS = [
   },
   {
     title: '5. Acceptable Use',
-    body: 'You may not misuse the service, attempt unauthorized access, or exploit the platform for unlawful activity.',
+    body: 'You may not misuse the service, attempt unauthorized access, or exploit the platform for unlawful activity. There is no tolerance for abusive, hateful, sexual or otherwise objectionable posts, comments, names or photos. We remove them and may close the account behind them. You can report posts, comments and answers from Filo in the app, and block anyone.',
   },
   {
     title: '6. Limitation of Liability',
@@ -42,7 +42,7 @@ export default function TermsOfServiceScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Terms of Service" subtitle="Last updated: February 16, 2026" backTo="/settings" />
+      <PageHeader title="Terms of Service" subtitle="Last updated: December 16, 2026" backTo="/settings" />
 
       <Card style={{ gap: 10 }}>
         {TERMS.map((section) => (

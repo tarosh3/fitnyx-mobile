@@ -13,11 +13,10 @@ interface ActivityData {
   days: Map<string, number>;
   totalWorkouts: number;
   totalActiveDays: number;
-  maxStreak: number;
   loading: boolean;
 }
 
-const DEFAULTS: ActivityData = { days: new Map(), totalWorkouts: 0, totalActiveDays: 0, maxStreak: 0, loading: true };
+const DEFAULTS: ActivityData = { days: new Map(), totalWorkouts: 0, totalActiveDays: 0, loading: true };
 
 function computeActivityData(sessions: SessionLike[]) {
   const completed = sessions.filter((s) => s.status === 'completed');
@@ -32,27 +31,10 @@ function computeActivityData(sessions: SessionLike[]) {
     dayMap.set(dateStr, (dayMap.get(dateStr) || 0) + 1);
   });
 
-  const sortedDates = Array.from(dayMap.keys()).sort();
-  let maxStreak = 0;
-  let currentStreak = 0;
-
-  for (let i = 0; i < sortedDates.length; i += 1) {
-    if (i === 0) {
-      currentStreak = 1;
-    } else {
-      const prev = new Date(sortedDates[i - 1]);
-      const curr = new Date(sortedDates[i]);
-      const diffDays = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-      currentStreak = diffDays === 1 ? currentStreak + 1 : 1;
-    }
-    maxStreak = Math.max(maxStreak, currentStreak);
-  }
-
   return {
     days: dayMap,
     totalWorkouts: completed.length,
     totalActiveDays: dayMap.size,
-    maxStreak,
   };
 }
 

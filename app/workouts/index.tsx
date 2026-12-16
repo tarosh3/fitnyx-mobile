@@ -6,11 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bottomNavClearance } from '@/src/components/navigation/bottomNavLayout';
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
+import { streakLine, useWeekStreak } from '@/src/features/progress/weekStreak';
 import { HistoryTab } from '@/src/features/workouts/history/HistoryTab';
 import { LibraryTab } from '@/src/features/workouts/library/LibraryTab';
 import { TrainTab } from '@/src/features/workouts/train/TrainTab';
 import { useToast } from '@/src/features/workouts/ui/Toast';
-import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
@@ -39,7 +39,7 @@ export default function WorkoutsScreen() {
   const toast = useToast();
   const params = useLocalSearchParams<{ tab?: string }>();
   const { user, userProfile } = useAuth();
-  const metrics = useRetentionMetrics(user?.id ?? '');
+  const streak = useWeekStreak(user?.id);
   const initial = (['train', 'history', 'exercises'] as Tab[]).includes(params.tab as Tab) ? (params.tab as Tab) : 'train';
   const [tab, setTab] = useState<Tab>(initial);
   const [segWidth, setSegWidth] = useState(0);
@@ -68,12 +68,12 @@ export default function WorkoutsScreen() {
           <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">Workouts</Text>
           <Text style={[styles.sub, { color: c.mutedText }]}>{greeting()}{firstName ? `, ${firstName}` : ''}</Text>
         </View>
-        {metrics.streakDays > 0 ? (
-          <Pressable onPress={() => toast('Work out at least every 2 days to keep your streak going.')} accessibilityRole="button"
-            accessibilityLabel={`${metrics.streakDays} day streak. What does this mean?`}
+        {streak && streak.current_weeks > 0 ? (
+          <Pressable onPress={() => toast(`Weeks in a row with a workout or Roam. ${streakLine(streak)}.`)} accessibilityRole="button"
+            accessibilityLabel={`${streak.current_weeks} week streak. What does this mean?`}
             style={[styles.streak, { backgroundColor: c.parts.arms.bg }]}>
             <Flame size={18} color={c.parts.arms.fg} fill={c.parts.arms.fg} />
-            <Text style={[styles.streakText, { color: c.parts.arms.fg }]}><Text style={styles.streakNum}>{metrics.streakDays}-day</Text> streak</Text>
+            <Text style={[styles.streakText, { color: c.parts.arms.fg }]}><Text style={styles.streakNum}>{streak.current_weeks}-week</Text> streak</Text>
           </Pressable>
         ) : null}
       </View>

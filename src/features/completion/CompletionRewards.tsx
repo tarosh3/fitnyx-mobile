@@ -6,6 +6,7 @@ import { type } from '@/src/styles/tokens';
 import { CompletionArtwork } from './CompletionArtwork';
 
 export function CompletionRewards({ screen, seed, xp, streak, eligible = true }: {
+  /** `streak`: weeks in a row. */
   screen: 'workout' | 'roam'; seed?: string; xp: number; streak?: number; eligible?: boolean;
 }) {
   const c = useThemeColors();
@@ -17,7 +18,7 @@ export function CompletionRewards({ screen, seed, xp, streak, eligible = true }:
       <Text style={[styles.label, { color: c.mutedText }]}>{eligible ? 'Added to your progress' : 'This one didn’t earn XP'}</Text>
     </View>
     {streak != null ? <View style={[styles.streak, { borderLeftColor: c.border }]}>
-      <View style={styles.streakValue}><Flame size={15} color={c.parts.cardio.fg} /><Text style={[styles.streakText, { color: c.text }]}>{streak} {streak === 1 ? 'day' : 'days'}</Text></View>
+      <View style={styles.streakValue}><Flame size={15} color={c.parts.cardio.fg} /><Text style={[styles.streakText, { color: c.text }]}>{streak} {streak === 1 ? 'week' : 'weeks'}</Text></View>
       <Text style={[styles.label, { color: c.mutedText }]}>Current streak</Text>
     </View> : null}
   </View>;

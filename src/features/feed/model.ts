@@ -140,6 +140,22 @@ export function withPending(post: Post, pending: PendingPostChanges): Post {
   return next;
 }
 
+/** What a list of posts has loaded so far, and where its next page starts (null = the end). */
+export interface LoadedPosts { posts: Post[]; cursor: string | null }
+
+/**
+ * A fresh first page over what was loaded. Older pages stay, so a refresh doesn't
+ * cut the list short under someone who scrolled down. If the new page doesn't reach
+ * the old posts there would be a hole between them: start over from the new page.
+ */
+export function refreshedPages(prev: LoadedPosts | null, fresh: LoadedPosts): LoadedPosts {
+  const ids = new Set(fresh.posts.map((p) => p.id));
+  if (!prev || !fresh.cursor || !prev.posts.some((p) => ids.has(p.id))) return fresh;
+  const oldest = fresh.posts[fresh.posts.length - 1].created_at;
+  const older = prev.posts.filter((p) => !ids.has(p.id) && p.created_at <= oldest);
+  return older.length ? { posts: [...fresh.posts, ...older], cursor: prev.cursor } : fresh;
+}
+
 /** The newest post's time: the feed is "seen" up to here. */
 export function newestAt(posts: Post[]): string | null {
   return posts.reduce<string | null>((max, p) => (!max || p.created_at > max ? p.created_at : max), null);
@@ -168,10 +184,12 @@ export interface Shareable {
   activityType?: ActivitySummary['activity_type'];
   /** Your post of it, when it's already there. */
   postId?: string;
+  /** Already shared, but still waiting on this phone for a connection. */
+  queued?: boolean;
 }
 
 /** Your latest workouts and Roams, newest first, ready to pick from. Empty workouts are left out. */
-export function shareables(sessions: HistorySession[], roams: ActivitySummary[], mine: Post[], limit = 12): Shareable[] {
+export function shareables(sessions: HistorySession[], roams: ActivitySummary[], mine: Post[], waiting: ReadonlySet<string> = new Set(), limit = 12): Shareable[] {
   const posted = new Map(mine.filter((p) => p.mine).map((p) => [p.source_id, p.id]));
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   return [
@@ -183,7 +201,7 @@ export function shareables(sessions: HistorySession[], roams: ActivitySummary[],
       kind: 'roam', id: r.id, title: activityTitle(r), startedAt: r.started_at, activityType: r.activity_type,
       facts: `${km(r.distance_m)} km · ${r.moving_time_sec >= 3600 ? formatClock(r.moving_time_sec) : `${Math.max(1, Math.round(r.moving_time_sec / 60))} min`}`, postId: posted.get(r.id),
     })),
-  ].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()).slice(0, limit);
+  ].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()).slice(0, limit).map((s) => (waiting.has(s.id) ? { ...s, queued: true } : s));
 }
 
 export function postErrorMessage(error: unknown): string {

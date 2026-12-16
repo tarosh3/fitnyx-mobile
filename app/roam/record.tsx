@@ -21,7 +21,7 @@ import { shareRawTrack } from '@/src/features/roam/rawExport';
 import { clearRecording } from '@/src/features/roam/recordingStore';
 import { saveRoam } from '@/src/features/roam/upload';
 import { useRoamRecording } from '@/src/features/roam/useRoamRecording';
-import { retentionMetricsKey } from '@/src/hooks/useRetentionMetrics';
+import { progressKey, retentionMetricsKey } from '@/src/hooks/queryKeys';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -111,6 +111,7 @@ export default function RoamRecordScreen() {
       if (user?.id && outcome.status === 'saved') {
         // Home's XP total includes Roam XP — don't wait out its staleTime.
         queryClient.invalidateQueries({ queryKey: retentionMetricsKey(user.id) });
+        queryClient.invalidateQueries({ queryKey: progressKey });
         // The detail screen opens next: give it (and offline viewing) the saved copy.
         await cacheSet(cacheKeys.roamActivity(user.id, outcome.activity.id), outcome.activity, cacheTTL.DAY).catch(
           () => undefined,

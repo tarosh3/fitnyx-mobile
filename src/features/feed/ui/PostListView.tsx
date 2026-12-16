@@ -63,7 +63,7 @@ export function PostListView({ list, divider = -1, header, empty, end, contentSt
         ListHeaderComponent={header || (list.failed && list.posts) ? (
           <View style={styles.item}>
             {header}
-            {list.failed && list.posts ? <Text style={[styles.offline, { color: c.mutedText }]}>Offline: showing what was saved.</Text> : null}
+            {list.failed && list.posts ? <Text style={[styles.offline, { color: c.mutedText }]}>Couldn’t refresh. Showing what was saved.</Text> : null}
           </View>
         ) : null}
         ListFooterComponent={list.loadingMore ? <ActivityIndicator color={c.accent} style={styles.more} />

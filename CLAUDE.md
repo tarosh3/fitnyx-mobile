@@ -193,6 +193,20 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - Screen hierarchy: board tabs → one filter row (`ToggleGroup` scope + period) → one-line scoring hint → `ArenaHero` (the big rank is the one hero; unranked shows the words as the headline, never a 52pt "—"; a no-score state gets the board's single primary action) → list. "#1 of 1" is never shown: alone → "Just you so far" + `AloneCard` (Find friends is secondary). Lucide `Crown` for #1 — no emoji medals.
 - Screen tests must stub `SegmentedControl` (Reanimated doesn't load in jest).
 
+**Squads (`src/features/squads/`, route `app/squads.tsx`)** — 2026-12-16, flag `squads` (default on), backend `/squads`:
+- Up to 5 friends, one weekly goal; the week counts when everyone does their part. `needed()` (`model.ts`) mirrors the backend's `squad.Judge`: someone who joined mid-week counts from Monday, so they're left out of "1 of 3 done" and can't be nudged. Change both together. `forWeekOf` clears last week's days from a saved copy.
+- Every change answers with the whole new state (`useSquad().run`). Ways in: Home card (high up with a squad or invite, else at the bottom), Friends tab, notifications. Squad notices are in-app only: there is no push.
+
+**Supersets (`workouts/supersets.ts`)** — 2026-12-16: neighbours with the same `superset_group`. The logger takes turns (`currentIndex`, `partnerWaits`) and rests only at the end of a round. An exercise the user opened themselves stays with its own superset (`nextInSuperset`), even when an earlier one isn't finished. Links made mid-workout live on the phone (`logger/supersetStore.ts`).
+
+**Rest alert (`src/lib/restAlert.ts`)** — 2026-12-16: a notification at the end of a rest when the phone is locked or another screen is open; `RestBar` cancels it while it's on screen. **Without "Alarms & reminders" access Android delays it by up to 75% of the rest** (measured: 15 s late on a 20 s rest, 0 s late with access), so `ExactAlarmHint` offers the setting under the rest timer.
+
+**One streak everywhere:** weeks in a row (`progress/weekStreak.ts`, from `GET /progress/summary`). Don't add a day streak again: Home, Train and the workout summary once showed different numbers.
+
+**Usage counts (`src/features/usage/`)** — 2026-12-16, flag `usage_counts`: how often each part is opened, counted on the phone and sent at most every 5 minutes. A new feature needs its name in `USAGE_FEATURES`, the backend's `usage.Features` and the admin's `src/lib/usage.ts`. Counts only, never content.
+
+**Store listing:** `docs/store-listing.md` has the Play listing text, every form answer and the iPhone to-do list. The privacy text exists twice (`app/privacy-policy.tsx` and the backend's `legal_handler.go`): change both together, and the data-safety table with them. Filo's answers must stay reportable (`ReportAnswer`): Google Play requires it.
+
 **Notifications (`src/features/notifications/`, route `app/notifications.tsx`)** — 2026-10-22, backend `/notifications`:
 - In-app only: Home header bell (unread badge) → list of friend requests, acceptances and "passed you on <board> this week"; each opens its screen (`notificationTarget`). Bell and list share one cached resource (`cacheKeys.notifications`).
 - Opening the list marks read whenever unread ones appear (cached copy, then the focus refresh) and **reloads after the server confirms** — the focus GET can still be in flight with the old count. Rows that arrived unread stay tinted while open.
@@ -204,6 +218,8 @@ AsyncStorage store for workout plans, days, exercises. Queue key: `fitnyx-db:off
 - One post can be on screen twice (feed + page): changes travel by `emitPostChange`, never a refetch. ⋯ (`PostMenu`) does every step in one sheet (edit, delete, mute, report) with inline errors — toasts hide under a Modal.
 - Routes are trimmed **server-side** (`social.TrimRoute`, 200 m off both ends, also for the author); the card draws them with `RouteLine` (SVG, no tiles). Mute lives on Friends (`FriendMenu` → Mute posts). Notifications `post_props` / `post_comment` open `/post/<id>`.
 - **Home is two pages, Today · Feed (2026-12-15):** `HomeScreen` (swipe pager) + `HomeHeader` (title tabs; the count on Feed = friends' posts since the last look, `cacheKeys.feedSeen`). `MobileHome` is only the Today page, `FeedPage` only the Feed. The feed is read once (`useHomeFeed`) for both the count and the list. Flag off → Today alone. `/feed` without `user_id` redirects to `/?tab=feed`; `/feed?user_id=…` is one person's posts. Tapping Home in the dock goes to the top, then from Feed to Today (`reselectHome`); Android back goes Feed → Today before the exit prompt (`handleHomeBack`), both through `homeTabs.ts`. Posting starts from the Feed's share row (`ShareActivitySheet`: pick a recent workout or Roam, then words) as well as the summaries.
+- **Refreshing a paged list must not drop the pages already loaded** (2026-12-16): the feed reloads on focus, and replacing it with page one sent you from post 25 to post 15 after opening a post. `refreshedPages` (`feed/model.ts`) keeps the older pages; test lists with more than one page (20). Focus doesn't fire when the app returns from the background: `useReturnRefresh` does (feed and bell after 1 min away, Today after 10). Every screen that loads by id needs a state for "couldn't load" as well as "gone": the post page ignored `failed` and showed its loader forever offline.
+- **`maestro test … | grep FAILED` printing nothing isn't a pass:** on Android its driver never started and the flow "finished" (2026-12-16). Trust only the screenshots a flow took. Run long device walks under `caffeinate -i`.
 - **A horizontal list inside Home needs `nestedScrollEnabled`**, or on Android the Today/Feed pager takes the swipe.
 - A box inside a card uses `c.background`, not `c.surface`: in light mode `surface` and `card` are both white and the box disappears (route picture, lifts list and skeletons, 2026-12-15).
 - Profile: "Your posts" (`/feed?user_id=me`). Feed screen tests stub `@/src/lib/api/posts` with a Proxy.
@@ -377,6 +393,8 @@ _Claude updates this section automatically when corrections are made._
 - **On Android, the keyboard event's `endCoordinates.height` leaves out the gesture bar under the keyboard** (312 of 336 pt on a Pixel 7), so a bar padded by it sits partly behind the keyboard. Pad by what it really covers: `Dimensions.get('screen').height - endCoordinates.screenY` (`PostScreen`'s comment bar, 2026-12-09). The shared `Sheet` still uses `height`, so sheets sit ~24 pt low on Android.
 - **A text field inside a page's `ScrollView` (not a Sheet) must scroll itself above the keyboard on focus** — call `revealAboveKeyboard(scrollRef, inputRef.current)` (`src/features/feed/keyboard.ts`). RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the scroll view starts at the screen's top, and on Android `measureInWindow` leaves out the status bar, so both are added back; without them the Roam page's post caption stayed under the keyboard (found 2026-12-09).
 
+- **Android's `keyboardDidShow` height leaves out the navigation bar** (`ReactRootView`: ime − systemBars), so anything pinned above the keyboard by that height must add `insets.bottom` on Android. Every `Sheet`'s main button was partly covered (found 2026-12-16).
+
 ### Notifications (notifee)
 
 - **Workout notification clocks derive from the session, not the previous timer render.** Running time = stored duration + the current resume interval; paused time = stored duration only. Keep notification actions tied to their session ID and phase, and persist the confirmed API duration before an offline resume. The ready state must show Start and never resume on mount.
@@ -437,6 +455,9 @@ _Claude updates this section automatically when corrections are made._
 - **Unlogged rows of exercises added mid-workout live only in memory** — a reload/reopen rebuilds ad-hoc blocks from logged sets only. Planned (routine/program) rows always come back.
 
 ### Local full-stack testing (2026-10-14)
+
+- **`adb shell input text` with two "r"s in a `Modal` field reloads the dev app** (React Native's double-R shortcut). Type test text without two r's. Changing the exact-alarm access back to default also kills the app: relaunch it before tapping.
+- **Don't run jest while the emulator is in use:** it has 2 GB, and on 2026-12-16 the app "isn't responding" at launch came from that load, not from the code.
 
 - **An `iOS` dev client crashes (`-[ReanimatedModule installTurboModule]` assert, Abort trap) when a burst of edits forces a full reload** — it looks like the app quit to the home screen mid-test. Debug only. Don't edit JS files the running app imports while someone is typing in it (a sign-in, found 2026-11-06); relaunch with `xcrun simctl launch`. New files nothing imports yet are safe.
 - **In a script run through Bash, never leave a bare `cat` that reads stdin** (`cat >> /dev/null`): it hangs until the 7-minute timeout, and the commands after it never run, so tests look slow rather than skipped (2026-11-06).

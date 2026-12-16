@@ -18,6 +18,7 @@ export const keepTargets = (e: WorkoutDayExercise): RoutineExerciseInput => ({
   target_duration_sec: e.target_duration_sec ?? undefined,
   target_distance_m: e.target_distance_m ?? undefined,
   rest_seconds: e.rest_seconds ?? undefined,
+  superset_group: e.superset_group ?? undefined,
 });
 
 /** Targets for an exercise added today: what was done (sets, first working set). */

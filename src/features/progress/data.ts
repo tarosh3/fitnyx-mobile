@@ -12,6 +12,7 @@ import {
   type ProgressSummary,
 } from '@/src/lib/api/progress';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
+import { progressKey } from '@/src/hooks/queryKeys';
 import { previousRange, type DateRange } from './range';
 
 export interface BodyMetric {
@@ -38,7 +39,7 @@ function useStored<T>(storeKey: string | null, fetcher: () => Promise<T>) {
   }, [storeKey]);
 
   const query = useQuery({
-    queryKey: ['progress', storeKey],
+    queryKey: [...progressKey, storeKey],
     queryFn: async () => {
       const value = await fetcher();
       if (storeKey) cacheSet(storeKey, value, cacheTTL.LONG).catch(() => undefined);

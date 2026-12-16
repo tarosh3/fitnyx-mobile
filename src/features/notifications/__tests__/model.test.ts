@@ -17,6 +17,16 @@ describe('notifications model', () => {
     expect(notificationTarget(passed)).toBe('/arena?board=stride');
   });
 
+  it('words squad news and opens the squad', () => {
+    const squad = (kind: AppNotification['kind'], left = '2') => note({ kind, data: { squad: 'Crew', left } });
+    expect(notificationText(squad('squad_invite'))).toBe('Kapil Sharma invited you to their squad, Crew');
+    expect(notificationText(squad('squad_joined'))).toBe('Kapil Sharma joined Crew');
+    expect(notificationText(squad('squad_nudge'))).toBe('Kapil Sharma nudged you: Crew needs 2 more days from you');
+    expect(notificationText(squad('squad_nudge', '1'))).toBe('Kapil Sharma nudged you: Crew needs 1 more day from you');
+    expect(notificationText(squad('squad_hit'))).toBe('Kapil Sharma finished it: Crew hit this week’s goal!');
+    expect(notificationTarget(squad('squad_hit'))).toBe('/squads');
+  });
+
   it('words props and comments on a post and opens it', () => {
     const props = note({ kind: 'post_props', data: { post_id: 'p1', post_kind: 'roam' } });
     expect(notificationText(props)).toBe('Kapil Sharma gave props to your Roam');

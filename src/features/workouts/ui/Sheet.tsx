@@ -34,6 +34,7 @@ export function Sheet({ visible, title, subtitle, onClose, children, footer, scr
   const drag = useRef(new Animated.Value(0)).current;
   // Keyboard height, padded under the sheet. KeyboardAvoidingView inside a Modal
   // left ~the home-indicator height of the sheet (its button) behind the keyboard.
+  // Android's height leaves out the navigation bar (ReactRootView: ime − systemBars), so it's added below.
   const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
@@ -59,7 +60,7 @@ export function Sheet({ visible, title, subtitle, onClose, children, footer, scr
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={[styles.fill, { paddingBottom: keyboard }]}>
+      <View style={[styles.fill, { paddingBottom: keyboard && Platform.OS === 'android' ? keyboard + insets.bottom : keyboard }]}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         {/* In normal flow (not position: absolute) inside the space above the keyboard,
             so the keyboard lifts it and its 90% max is of what's visible. */}
