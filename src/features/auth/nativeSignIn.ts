@@ -9,10 +9,10 @@ import { supabase } from '@/src/lib/supabase';
 const GOOGLE_WEB_CLIENT_ID = '64887569338-iphft92o8i814c7bg1dq5occ0c2prmmb.apps.googleusercontent.com';
 const FACEBOOK_APP_ID = '25837058395948429';
 /**
- * Facebook console → App settings → Advanced → Client token. While it's empty,
- * Facebook signs in through the browser.
+ * Facebook console → App settings → Advanced → Client token. Made to ship inside
+ * the app; never put the App secret (Basic page) here.
  */
-const FACEBOOK_CLIENT_TOKEN = '';
+const FACEBOOK_CLIENT_TOKEN = 'dfd6fde8de0369aa73cc5295642c0db7';
 
 export type SocialProvider = 'google' | 'facebook';
 
@@ -23,7 +23,7 @@ export type SocialProvider = 'google' | 'facebook';
  * or the provider's console isn't set up for this build's signing key.
  */
 export async function nativeSignIn(provider: SocialProvider): Promise<'signed-in' | 'cancelled' | 'unavailable'> {
-  if (!SocialLogin || (provider === 'facebook' && !FACEBOOK_CLIENT_TOKEN)) return 'unavailable';
+  if (!SocialLogin) return 'unavailable';
 
   let token: string;
   let nonce: string | undefined;
