@@ -92,8 +92,8 @@ describe('props and comments', () => {
     await sendProps('p1', true);
     await sendProps('p1', false);
     expect(mockQueue.map((m) => m.payload)).toEqual([{ postId: 'p1', on: false }]);
-    mockApi.setPostProps.mockResolvedValue({});
-    await expect(sendProps('p1', true)).resolves.toBe('sent');
+    mockApi.setPostProps.mockResolvedValue({ gave_props: true, props_count: 4 });
+    await expect(sendProps('p1', true)).resolves.toEqual({ queued: false, count: 4 });
     expect(mockQueue).toHaveLength(0);
   });
 

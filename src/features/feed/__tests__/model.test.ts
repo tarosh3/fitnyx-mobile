@@ -1,7 +1,7 @@
 import type { Post } from '@/src/lib/api/posts';
 import {
   refreshedPages, shareables, unseenCount,
-  caughtUpIndex, describeLift, draftChanges, displayName, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
+  caughtUpIndex, coverTitle, describeLift, draftChanges, displayName, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
   propsLine, smartTitle, withPending,
 } from '../model';
 import { pendingFrom } from '../queue';
@@ -35,6 +35,14 @@ describe('feed model', () => {
     expect(postTitle(post({ workout: { ...post().workout!, name: '' } }))).toBe('Workout');
   });
 
+  it('avoids repeating a PR badge in the cover without changing the posted title', () => {
+    const p = post({ title: 'Leg day · 2 PRs', pr_count: 2 });
+    expect(coverTitle(p)).toBe('Leg day');
+    expect(postTitle(p)).toBe('Leg day · 2 PRs');
+    expect(coverTitle(post({ title: 'Leg day · 2 PRs last time', pr_count: 2 }))).toBe('Leg day · 2 PRs last time');
+    expect(coverTitle(post({ title: 'Pull day · 1 PR', pr_count: 1 }))).toBe('Pull day');
+  });
+
   it('makes a smart title from records, within the limit', () => {
     expect(smartTitle('Leg day', 0)).toBe('Leg day');
     expect(smartTitle('Leg day', 1)).toBe('Leg day · 1 PR');
@@ -45,16 +53,16 @@ describe('feed model', () => {
 
   it('shows three numbers: time, volume (or exercises), sets for a workout', () => {
     expect(postStats(post())).toEqual([
-      { value: '1:00:00', label: 'Time' }, { value: '5.4 t', label: 'Volume' }, { value: '18', label: 'Sets' },
+      { value: '1:00:00', label: 'Time' }, { value: '5,400 kg', label: 'Volume' }, { value: '18', label: 'Sets' },
     ]);
     const bodyweight = post({ workout: { ...post().workout!, volume_kg: 0, duration_sec: 1500 } });
-    expect(postStats(bodyweight).map((s) => s.value)).toEqual(['25m', '6', '18']);
+    expect(postStats(bodyweight).map((s) => s.value)).toEqual(['25 min', '6', '18']);
   });
 
   it('shows distance, pace (speed for a ride) and time for a Roam', () => {
-    expect(postStats(roam(5230)).map((s) => s.value)).toEqual(['5.23 km', '5:30 /km', '30m']);
+    expect(postStats(roam(5230)).map((s) => s.value)).toEqual(['5.23 km', '5:30 /km', '30 min']);
     expect(postStats(roam(15000, { activity_type: 'cycle' }))[1]).toEqual({ value: '30.0 km/h', label: 'Speed' });
-    expect(postStats(roam(75, { moving_time_sec: 25 }))[2].value).toBe('25s');
+    expect(postStats(roam(75, { moving_time_sec: 25 }))[2].value).toBe('25 s');
   });
 
   it('spells out how long ago, so it never reads as metres', () => {

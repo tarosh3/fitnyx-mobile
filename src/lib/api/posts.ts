@@ -4,6 +4,7 @@ import type { FriendUser } from '@/src/lib/api/friends';
 // Mirrors backend internal/service/post_service.go + internal/handlers/post_handler.go.
 
 export type PostKind = 'roam' | 'workout';
+export type FeedFilter = PostKind | 'prs';
 export type PostVisibility = 'friends' | 'only_me';
 export type ReportReason = 'spam' | 'abuse' | 'nudity' | 'other';
 
@@ -50,6 +51,8 @@ export interface PostWorkout {
   exercise_count: number;
   grit: number | null;
   top: PostLift[];
+  /** The rest of the exercises after `top`. Missing on posts saved before 2026-12-16 and when `top` has them all. */
+  more?: PostLift[];
 }
 
 export interface PostComment {
@@ -81,6 +84,8 @@ export interface Post {
   workout?: PostWorkout;
   /** The newest two comments, oldest first. */
   preview_comments: PostComment[];
+  /** The newest few people who gave props, never you. Missing on posts saved before 2026-12-16. */
+  props_from?: PostAuthor[];
 }
 
 export interface PostPage {
@@ -121,8 +126,8 @@ const qs = (params: Record<string, string | number | null | undefined>) => {
   return parts.length ? `?${parts.join('&')}` : '';
 };
 
-export async function getFeed(before?: string | null, limit?: number): Promise<PostPage> {
-  return fetchWithAuth(`/feed${qs({ before, limit })}`);
+export async function getFeed(before?: string | null, limit?: number, filter?: FeedFilter): Promise<PostPage> {
+  return fetchWithAuth(`/feed${qs({ before, limit, filter })}`);
 }
 
 /** A user's posts (your own when userId is left out). */

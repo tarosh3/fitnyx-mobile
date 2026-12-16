@@ -1,18 +1,20 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { BlurView } from 'expo-blur';
-import { AccessibilityInfo, Keyboard, type KeyboardEvent, type KeyboardEventName } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, type KeyboardEvent, type KeyboardEventName } from 'react-native';
 
 const mockReplace = jest.fn();
 const mockDismissAll = jest.fn();
 const mockCanDismiss = jest.fn(() => true);
 let mockPathname = '/';
+let mockParams: { user_id?: string } = {};
 let mockUser: { id: string } | null = { id: 'nav-user' };
 let mockOnboardingComplete = true;
 let mockCoachOpen = false;
 
 jest.mock('expo-router', () => ({
   usePathname: () => mockPathname,
+  useGlobalSearchParams: () => mockParams,
   useRouter: () => ({
     replace: mockReplace,
     dismissAll: mockDismissAll,
@@ -41,6 +43,7 @@ jest.mock('react-native-reanimated', () => ({
   withSequence: (...values: unknown[]) => values[values.length - 1],
 }));
 
+import { setHomeHandlers } from '@/src/features/dashboard/homeTabs';
 import { BottomNav } from '../BottomNav';
 
 describe('BottomNav navigation and visibility', () => {
@@ -50,6 +53,7 @@ describe('BottomNav navigation and visibility', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPathname = '/';
+    mockParams = {};
     mockUser = { id: 'nav-user' };
     mockOnboardingComplete = true;
     mockCoachOpen = false;
@@ -84,6 +88,16 @@ describe('BottomNav navigation and visibility', () => {
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith(destination);
     expect(mockDismissAll.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0]);
+  });
+
+  it('keeps Home selected on a friend’s posts, Profile on your own', () => {
+    mockPathname = '/feed';
+    mockParams = { user_id: 'someone' };
+    const screen = render(<BottomNav />);
+    expect(screen.getByTestId('nav-home').props.accessibilityState.selected).toBe(true);
+    mockParams = { user_id: 'me' };
+    screen.rerender(<BottomNav />);
+    expect(screen.getByTestId('nav-profile').props.accessibilityState.selected).toBe(true);
   });
 
   it('navigates without dismissing when there is no pushed stack', () => {
@@ -173,6 +187,27 @@ describe('BottomNav navigation and visibility', () => {
     screen.rerender(<BottomNav />);
     expect(screen.getByTestId('nav-workouts')).toHaveProp('accessibilityState', { selected: true });
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('skips the Android blur layers on the Feed tab and author lists only', () => {
+    const os = Platform.OS;
+    let unregister = () => {};
+    try {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+      const screen = render(<BottomNav />);
+      const layers = () => screen.UNSAFE_queryAllByType(BlurView).length;
+      expect(layers()).toBeGreaterThan(0);
+      act(() => { unregister = setHomeHandlers({ tab: 'feed', back: () => true, reselect: jest.fn() }); });
+      expect(layers()).toBe(0);
+      act(() => unregister());
+      expect(layers()).toBeGreaterThan(0);
+      mockPathname = '/feed';
+      screen.rerender(<BottomNav />);
+      expect(layers()).toBe(0);
+    } finally {
+      unregister();
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+    }
   });
 
   it('uses a solid dock when Reduce Transparency is enabled', async () => {

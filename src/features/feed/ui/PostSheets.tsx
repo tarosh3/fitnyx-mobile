@@ -12,17 +12,22 @@ import { radii, spacing, type } from '@/src/styles/tokens';
 import { displayName } from '../model';
 
 /** Who gave props (only friends and you are named by the server). */
-export function PropsSheet({ postId, visible, onClose }: { postId: string; visible: boolean; onClose: () => void }) {
+export function PropsSheet({ postId, onClose }: { postId: string | null; onClose: () => void }) {
   const c = useThemeColors();
   const [users, setUsers] = useState<FriendUser[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!visible) return;
+    if (!postId) return;
+    let alive = true;
     setFailed(false);
-    getPostProps(postId).then(setUsers).catch(() => setFailed(true));
-  }, [postId, visible]);
+    setUsers(null); // never the last post's people
+    getPostProps(postId).then((u) => alive && setUsers(u)).catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [postId]);
   return (
-    <Sheet visible={visible} title="Props" onClose={onClose} testID="props-sheet">
+    <Sheet visible={!!postId} title="Props" onClose={onClose} testID="props-sheet">
       {failed ? <Text style={[styles.text, { color: c.mutedText }]}>Couldn’t load. Check your connection.</Text>
         : !users ? <ActivityIndicator color={c.accent} />
           : users.length === 0 ? <Text style={[styles.text, { color: c.mutedText }]}>No props yet.</Text>

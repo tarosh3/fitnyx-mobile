@@ -1,5 +1,5 @@
 import type { AppNotification } from '@/src/lib/api/notifications';
-import { notificationTarget, notificationText, sinceLabel } from '../model';
+import { groupNotifications, notificationTarget, notificationText, sinceLabel } from '../model';
 
 const note = (over: Partial<AppNotification>): AppNotification => ({
   id: '1', kind: 'friend_request', actor: { id: 'a', username: 'kapil', name: 'Kapil Sharma', avatar_url: '' },
@@ -11,19 +11,19 @@ describe('notifications model', () => {
     expect(notificationText(note({}))).toBe('Kapil Sharma wants to be friends');
     expect(notificationTarget(note({}))).toBe('/friends?tab=requests');
     expect(notificationText(note({ kind: 'friend_accepted', actor: { id: 'a', username: 'kapil', name: null, avatar_url: '' } })))
-      .toBe('@kapil accepted — you’re friends now');
+      .toBe('@kapil accepted your friend request');
     const passed = note({ kind: 'overtaken', data: { board: 'stride', period: 'w2026-10-19' } });
-    expect(notificationText(passed)).toBe('Kapil Sharma passed you on Stride this week. Time to fight back?');
+    expect(notificationText(passed)).toBe('Kapil Sharma passed you on Stride this week');
     expect(notificationTarget(passed)).toBe('/arena?board=stride');
   });
 
   it('words squad news and opens the squad', () => {
     const squad = (kind: AppNotification['kind'], left = '2') => note({ kind, data: { squad: 'Crew', left } });
-    expect(notificationText(squad('squad_invite'))).toBe('Kapil Sharma invited you to their squad, Crew');
+    expect(notificationText(squad('squad_invite'))).toBe('Kapil Sharma invited you to join Crew');
     expect(notificationText(squad('squad_joined'))).toBe('Kapil Sharma joined Crew');
-    expect(notificationText(squad('squad_nudge'))).toBe('Kapil Sharma nudged you: Crew needs 2 more days from you');
-    expect(notificationText(squad('squad_nudge', '1'))).toBe('Kapil Sharma nudged you: Crew needs 1 more day from you');
-    expect(notificationText(squad('squad_hit'))).toBe('Kapil Sharma finished it: Crew hit this week’s goal!');
+    expect(notificationText(squad('squad_nudge'))).toBe('Kapil Sharma nudged you. Crew needs 2 more days from you');
+    expect(notificationText(squad('squad_nudge', '1'))).toBe('Kapil Sharma nudged you. Crew needs 1 more day from you');
+    expect(notificationText(squad('squad_hit'))).toBe('Kapil Sharma completed the last day. Crew hit this week’s goal!');
     expect(notificationTarget(squad('squad_hit'))).toBe('/squads');
   });
 
@@ -44,4 +44,15 @@ describe('notifications model', () => {
     expect(sinceLabel('2026-10-20T12:00:00Z', now)).toBe('2d');
     expect(sinceLabel('2026-10-01T12:00:00Z', now)).toBe('1 Oct');
   });
+});
+
+it('groups by local calendar boundaries and keeps only matching sections', () => {
+  const now = new Date(2026, 10, 1, 0, 5);
+  const notes = [0, 1, 6, 7].map((days) => note({
+    created_at: new Date(2026, 10, 1 - days, 0, 1).toISOString(),
+    read: days > 1, kind: days === 1 ? 'squad_invite' : 'post_comment',
+  }));
+  expect(groupNotifications(notes, 'all', now).map((g) => g.title)).toEqual(['Today', 'Yesterday', 'Last 7 days', 'Earlier']);
+  expect(groupNotifications(notes, 'unread', now)).toHaveLength(2);
+  expect(groupNotifications(notes, 'invites', now)).toEqual([{ title: 'Yesterday', data: [notes[1]] }]);
 });
