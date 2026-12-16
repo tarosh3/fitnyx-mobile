@@ -5,12 +5,15 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/src/lib/supabase';
 import { AuthForm, type AuthFormHandle } from '../AuthForm';
 
-const mockReplace = jest.fn();
+const mockNativeSignIn = jest.fn();
+jest.mock('../nativeSignIn', () => ({ nativeSignIn: (provider: string) => mockNativeSignIn(provider) }));
+
+const mockDismissTo = jest.fn();
 const mockPush = jest.fn();
 const callbackUrl = 'fitnyxmobile://auth/callback';
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useRouter: () => ({ dismissTo: mockDismissTo, push: mockPush }),
 }));
 jest.mock('expo-auth-session', () => ({ makeRedirectUri: () => 'fitnyxmobile://auth/callback' }));
 jest.mock('expo-web-browser', () => ({
@@ -40,6 +43,7 @@ function enterLogin() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockNativeSignIn.mockResolvedValue('unavailable');
   (auth.signInWithPassword as jest.Mock).mockResolvedValue({ error: null });
   (auth.signUp as jest.Mock).mockResolvedValue({ data: { session: null }, error: null });
   (auth.resetPasswordForEmail as jest.Mock).mockResolvedValue({ error: null });
@@ -79,7 +83,7 @@ describe('AuthForm', () => {
       email: 'test@example.com', password: 'password123',
       options: { data: { first_name: 'Sam', last_name: '' }, emailRedirectTo: 'https://fitnyx.in/email-confirmed' },
     });
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('auth-back-to-login'));
     expect(screen.getByText('Welcome back.')).toBeTruthy();
     expect(screen.getByTestId('auth-email').props.value).toBe('test@example.com');
@@ -125,7 +129,7 @@ describe('AuthForm', () => {
     expect(screen.getByText('Welcome back.')).toBeTruthy();
     expect(screen.getByTestId('auth-email').props.editable).toBe(false);
     await act(async () => finishRequest({ error: null }));
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
   });
 
   it('explains failed login and removes its error when changing modes', async () => {
@@ -134,7 +138,7 @@ describe('AuthForm', () => {
     enterLogin();
     fireEvent.press(screen.getByTestId('auth-submit'));
     await waitFor(() => expect(screen.getByText('That email and password don’t match. Try again or reset your password.')).toBeTruthy());
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('auth-forgot-password'));
     expect(screen.queryByText('That email and password don’t match. Try again or reset your password.')).toBeNull();
   });
@@ -148,12 +152,30 @@ describe('AuthForm', () => {
     expect(screen.getByTestId('auth-password').props.secureTextEntry).toBe(true);
   });
 
+  it('signs in on the phone without opening a browser when it can', async () => {
+    mockNativeSignIn.mockResolvedValue('signed-in');
+    render(<AuthForm />);
+    fireEvent.press(screen.getByTestId('auth-google'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
+    expect(mockNativeSignIn).toHaveBeenCalledWith('google');
+    expect(browserSession).not.toHaveBeenCalled();
+  });
+
+  it('stays on the form when the account list is closed, without opening a browser', async () => {
+    mockNativeSignIn.mockResolvedValue('cancelled');
+    render(<AuthForm />);
+    fireEvent.press(screen.getByTestId('auth-facebook'));
+    await waitFor(() => expect(screen.getByTestId('auth-submit')).not.toBeDisabled());
+    expect(browserSession).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
   it('does not navigate when the OAuth browser is cancelled', async () => {
     browserSession.mockResolvedValue({ type: 'cancel' });
     render(<AuthForm />);
     fireEvent.press(screen.getByTestId('auth-google'));
     await waitFor(() => expect(screen.getByTestId('auth-submit')).not.toBeDisabled());
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
     expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
@@ -163,7 +185,7 @@ describe('AuthForm', () => {
     fireEvent.press(screen.getByTestId('auth-facebook'));
     await waitFor(() => expect(screen.getByText('Sign in wasn’t completed. Please try again.')).toBeTruthy());
     expect(auth.setSession).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
   it('exchanges an OAuth authorization code before navigating', async () => {
@@ -171,7 +193,7 @@ describe('AuthForm', () => {
     browserSession.mockResolvedValue({ type: 'success', url: `${callbackUrl}?code=example-code` });
     render(<AuthForm onSuccess={onSuccess} />);
     fireEvent.press(screen.getByTestId('auth-google'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('example-code');
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
@@ -180,7 +202,7 @@ describe('AuthForm', () => {
     browserSession.mockResolvedValue({ type: 'success', url: `${callbackUrl}#access_token=access&refresh_token=refresh` });
     render(<AuthForm />);
     fireEvent.press(screen.getByTestId('auth-facebook'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'access', refresh_token: 'refresh' });
   });
 
@@ -189,7 +211,7 @@ describe('AuthForm', () => {
     render(<AuthForm />);
     fireEvent.press(screen.getByTestId('auth-google'));
     await waitFor(() => expect(screen.getByText('Sign in was cancelled.')).toBeTruthy());
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
   it('steps back from reset password to log in before leaving the screen', () => {

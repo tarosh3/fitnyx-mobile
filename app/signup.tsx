@@ -10,7 +10,7 @@ export default function SignupScreen() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace('/');
+      router.dismissTo('/');
     }
   }, [loading, user, router]);
 
