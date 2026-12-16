@@ -4,6 +4,7 @@ describe('oauthErrorMessage', () => {
   it('reads a cancelled consent as cancelled', () => {
     expect(oauthErrorMessage('access_denied')).toBe('Sign in was cancelled.');
     expect(oauthErrorMessage('User+denied+access')).toBe('Sign in was cancelled.');
+    expect(oauthErrorMessage('Permissions+error')).toBe('Sign in was cancelled.'); // Facebook's wording
   });
 
   it('explains a Facebook account without an email', () => {

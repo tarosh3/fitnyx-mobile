@@ -5,8 +5,9 @@
 export function oauthErrorMessage(raw: string): string {
   const message = raw.replace(/\+/g, ' ').trim();
   const lower = message.toLowerCase();
-  // Cancel / "Not now" on the provider's consent page.
-  if (lower.includes('access_denied') || lower.includes('denied') || lower.includes('cancel')) {
+  // Cancel / "Not now" on the provider's consent page (Facebook calls it
+  // "Permissions error").
+  if (lower === 'permissions error' || lower.includes('access_denied') || lower.includes('denied') || lower.includes('cancel')) {
     return 'Sign in was cancelled.';
   }
   // Facebook accounts made with a phone number may have no email to share.

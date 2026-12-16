@@ -18,7 +18,7 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace('/');
+      router.dismissTo('/');
     }
   }, [loading, user, router]);
 

@@ -89,6 +89,7 @@
       "./plugins/withNotifeeRepo",
       "./plugins/withQuietAndroidBlur",
       "./plugins/withNotifIcon",
+      "./plugins/withKeepNewIntent",
       "expo-live-activity",
       "./plugins/withWorkoutLiveActivity",
       "./plugins/withRoamNotification",

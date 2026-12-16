@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <!-- The Facebook SDK is here for signing in only: no ads, no analytics. -->
+  <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" tools:node="remove" />
+  <application>
+    <meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="false" />
+    <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="false" />
+    <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
+    <!-- Nothing of Facebook's runs at app start, only when its button is tapped. -->
+    <provider
+      android:name="com.facebook.internal.FacebookInitProvider"
+      android:authorities="${applicationId}.FacebookInitProvider"
+      tools:node="remove" />
+    <!-- Its own browser sign-in is never used (ours is), so nothing outside may open it. -->
+    <activity android:name="com.facebook.CustomTabActivity" tools:node="remove" />
+    <activity android:name="com.facebook.CustomTabMainActivity" tools:node="remove" />
+  </application>
+</manifest>

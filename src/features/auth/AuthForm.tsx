@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { nativeSignIn, type SocialProvider } from '@/src/features/auth/nativeSignIn';
 import { oauthErrorFromParams, oauthErrorMessage } from '@/src/features/auth/oauthError';
 import { exchangeCodeOnce } from '@/src/lib/authCode';
 import { supabase } from '@/src/lib/supabase';
@@ -202,7 +203,9 @@ export const AuthForm = forwardRef<AuthFormHandle, AuthFormProps>(function AuthF
 
   const finishSignIn = () => {
     if (!isMounted.current) return;
-    router.replace('/');
+    // Back to the Home underneath: replace() left this form in the stack, and
+    // Android's back button on Home showed it again.
+    router.dismissTo('/');
     onSuccess?.();
   };
 
@@ -239,11 +242,17 @@ export const AuthForm = forwardRef<AuthFormHandle, AuthFormProps>(function AuthF
     }
   };
 
-  const handleSocialLogin = async (provider: 'google' | 'facebook') => {
+  const handleSocialLogin = async (provider: SocialProvider) => {
     if (pendingRef.current) return;
     beginRequest(provider);
     setFieldErrors({});
     try {
+      const native = await nativeSignIn(provider);
+      if (native === 'cancelled') return;
+      if (native === 'signed-in') {
+        finishSignIn();
+        return;
+      }
       const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
         provider,
         options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },

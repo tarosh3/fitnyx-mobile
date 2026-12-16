@@ -94,16 +94,16 @@ export default function AuthCallbackScreen() {
           case 'signup':
             // Signed in by the exchange above: go straight into the app
             // (onboarding redirect applies for new users).
-            router.replace('/');
+            router.dismissTo('/');
             break;
           case 'email':
             router.replace('/email-verified');
             break;
           case 'magiclink':
-            router.replace('/');
+            router.dismissTo('/');
             break;
           default:
-            router.replace('/');
+            router.dismissTo('/');
             break;
         }
       } catch (err: any) {

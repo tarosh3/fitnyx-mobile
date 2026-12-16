@@ -1,0 +1,8 @@
+{
+  "name": "social-login",
+  "version": "1.0.0",
+  "description": "Google's account list and the Facebook app for signing in on Android",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "private": true
+}
