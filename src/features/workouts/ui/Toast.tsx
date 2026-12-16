@@ -65,7 +65,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [show]);
 
   const bottom = keyboard > 0
-    ? keyboard + spacing.md
+    // Android's keyboard height leaves out the navigation bar (see Sheet).
+    ? keyboard + (Platform.OS === 'android' ? insets.bottom : 0) + spacing.md
     : Math.max(
       isBottomNavRoute(pathname) ? bottomNavClearance(insets.bottom) + (playerInset ? playerInset + spacing.sm : 0) + spacing.md : insets.bottom + ACTION_BAR_CLEARANCE,
       lift ? insets.bottom + lift + spacing.sm : 0,

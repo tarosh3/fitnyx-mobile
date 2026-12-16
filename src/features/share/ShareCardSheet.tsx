@@ -16,6 +16,7 @@ import { CARD_SIZE, ShareCard, TEMPLATES, type CardFormat, type BuiltinTemplate,
 import { captureCard, saveCardImage, shareCardImage } from '@/src/features/share/shareImage';
 import { Button } from '@/src/features/workouts/ui/Chrome';
 import { Sheet } from '@/src/features/workouts/ui/Sheet';
+import { countUse } from '@/src/features/usage/store';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, type } from '@/src/styles/tokens';
 
@@ -53,6 +54,7 @@ export function ShareCardSheet({ visible, data, onClose }: Props) {
   const [loadedPhoto, setLoadedPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  useEffect(() => { if (visible) countUse('share_card'); }, [visible]);
   const catalog = useCardCatalog(visible, busy !== null);
   // Published (remote) designs are Pro; the built-in looks stay free.
   const pro = useEntitlement();

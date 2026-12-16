@@ -1,3 +1,4 @@
+import { countUse } from '@/src/features/usage/store';
 import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { refreshEntitlement } from '@/src/features/pro/store';
@@ -16,6 +17,8 @@ import { useAuth } from '@/src/providers/AuthProvider';
 export type AICoachMessage = {
   role: 'user' | 'assistant';
   content: string;
+  /** Written by the app (an error, the daily limit), not by Filo. */
+  local?: boolean;
 };
 
 interface AICoachContextType {
@@ -170,6 +173,8 @@ export function AICoachProvider({ children }: { children: ReactNode }) {
     }
   }, [isOpen]);
 
+  useEffect(() => { if (isOpen) countUse('filo'); }, [isOpen]);
+
   const openCenteredChat = useCallback(() => {
     setIsCentered(true);
     setIsOpen(true);
@@ -258,14 +263,14 @@ export function AICoachProvider({ children }: { children: ReactNode }) {
         void refreshEntitlement();
         setMessagesFor(targetThreadId, (prev) => [
           ...prev,
-          { role: 'assistant', content: "That's today's free messages. I'll be back tomorrow, or get FitNyx Pro for unlimited chats with me." },
+          { role: 'assistant', content: "That's today's free messages. I'll be back tomorrow, or get FitNyx Pro for unlimited chats with me.", local: true },
         ]);
         return;
       }
       console.error('Failed to send message', error);
       setMessagesFor(targetThreadId, (prev) => [
         ...prev,
-        { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' },
+        { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.', local: true },
       ]);
     } finally {
       setIsLoading(false);

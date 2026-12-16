@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { AppState } from 'react-native';
 
 import type { Post } from '@/src/lib/api/posts';
 
@@ -8,6 +9,9 @@ const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
 const mockReplace = jest.fn();
 const mockRouter = { push: mockPush, back: mockBack, canGoBack: () => true, canDismiss: () => true, dismissAll: jest.fn(), replace: mockReplace };
+let mockQueue: unknown[] = [];
+let mockSaved: Record<string, unknown> = {};
+let mockHistoryState: Record<string, unknown> | null = null;
 const mockHistory = [{ id: 's7', plan_name: 'Push day', workout_date: '2026-12-08', started_at: '2026-12-08T07:00:00Z', completed_at: '2026-12-08T08:00:00Z', exercise_count: 5, total_sets: 16, exercises: [] }];
 const mockApi = {
   createPost: jest.fn(),
@@ -41,19 +45,19 @@ jest.mock('@/src/lib/haptics', () => ({ haptic: { light: jest.fn(), medium: jest
 jest.mock('@/src/features/workouts/ui/Toast', () => ({ useToast: () => jest.fn(), useToastLift: jest.fn() }));
 jest.mock('@/src/lib/offline/syncEngine', () => ({ onOfflineSync: () => () => undefined }));
 jest.mock('@/src/lib/cache/indexeddb', () => ({
-  getOfflineQueue: async () => [],
+  getOfflineQueue: async () => mockQueue,
   addToOfflineQueue: jest.fn(async () => undefined),
   updateOfflineQueue: jest.fn(async () => undefined),
 }));
 jest.mock('@/src/lib/cache', () => ({
   cacheKeys: new Proxy({}, { get: (_t, name) => (...a: string[]) => `${String(name)}:${a.join(':')}` }),
   cacheTTL: { LONG: 1800000 },
-  cacheGetStale: () => Promise.resolve(null),
+  cacheGetStale: (key: string) => Promise.resolve(mockSaved[key] ?? null),
   cacheGet: () => Promise.resolve(null),
   cacheSet: () => Promise.resolve(),
 }));
 jest.mock('@/src/lib/api', () => ({ isAuthError: () => false }));
-jest.mock('@/src/features/workouts/hooks', () => ({ ...jest.requireActual('@/src/features/workouts/hooks'), useWorkoutHistory: () => ({ data: mockHistory, loading: false }) }));
+jest.mock('@/src/features/workouts/hooks', () => ({ ...jest.requireActual('@/src/features/workouts/hooks'), useWorkoutHistory: () => mockHistoryState ?? { data: mockHistory, loading: false } }));
 jest.mock('@/src/features/roam/useRoamActivities', () => ({ useRoamActivities: () => ({ data: { data: [] }, loading: false }) }));
 jest.mock('@/src/features/feed/flag', () => ({ useSocialFeed: () => true }));
 jest.mock('@/src/lib/api/friends', () => ({ getFriends: () => mockApi.getFriends() }));
@@ -78,6 +82,9 @@ const FriendsFeed = () => <FeedPage feed={useHomeFeed()} active />;
 
 beforeEach(() => {
   mockParams = {};
+  mockQueue = [];
+  mockSaved = {};
+  mockHistoryState = null;
   Object.values(mockApi).forEach((f) => f.mockReset());
   mockPush.mockReset();
 });
@@ -139,6 +146,49 @@ describe('Feed', () => {
     expect(screen.queryByTestId('share-caption')).not.toBeOnTheScreen();
   });
 
+  it('doesn’t offer a workout again while its post is waiting to send', async () => {
+    mockQueue = [{ type: 'CREATE_POST', payload: { source_id: 's7' } }];
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    render(<FriendsFeed />);
+    fireEvent.press(await screen.findByTestId('feed-share'));
+    expect(await screen.findByText('Waiting to send')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId('share-pick-s7'));
+    expect(screen.queryByTestId('share-caption')).not.toBeOnTheScreen();
+  });
+
+  it('says it couldn’t load, not that there’s nothing to share', async () => {
+    mockHistoryState = { data: null, loading: false, failed: true, refresh: jest.fn() };
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    render(<FriendsFeed />);
+    fireEvent.press(await screen.findByTestId('feed-share'));
+    expect(await screen.findByText('Couldn’t load your activities')).toBeOnTheScreen();
+    expect(screen.queryByText('Nothing to share yet')).not.toBeOnTheScreen();
+  });
+
+  it('reloads when the app comes back after a while, not after a glance away', async () => {
+    const heard: ((s: string) => void)[] = [];
+    // Swapped by hand: restoring a spy would also wipe jest-expo's own mock of it.
+    const listen = AppState.addEventListener;
+    AppState.addEventListener = ((_t: string, l: (s: string) => void) => {
+      heard.push(l);
+      return { remove: jest.fn() };
+    }) as never;
+    const now = jest.spyOn(Date, 'now');
+    const base = new Date().getTime();
+    const go = (state: string, at: number) => { now.mockReturnValue(base + at); act(() => heard.forEach((l) => l(state))); };
+    mockApi.getFeed.mockResolvedValue({ data: [post()], next_cursor: null });
+    render(<FriendsFeed />);
+    await screen.findByText('Leg day');
+    go('background', 0);
+    go('active', 5_000);
+    expect(mockApi.getFeed).toHaveBeenCalledTimes(1);
+    go('background', 10_000);
+    go('active', 120_000);
+    await waitFor(() => expect(mockApi.getFeed).toHaveBeenCalledTimes(2));
+    now.mockRestore();
+    AppState.addEventListener = listen;
+  });
+
   it('sends /feed to Home’s Feed tab', () => {
     render(<FeedScreen />);
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/', params: { tab: 'feed' } });
@@ -156,6 +206,20 @@ describe('Post page', () => {
     fireEvent.press(screen.getByTestId('quick-reply-Kya baat!'));
     await waitFor(() => expect(mockApi.addComment).toHaveBeenCalledWith('p1', expect.any(String), 'Kya baat!'));
     expect(await screen.findByText('Kya baat!', { exact: true, includeHiddenElements: false })).toBeOnTheScreen();
+  });
+
+  it('offline: opens the copy the feed saved, else offers to try again', async () => {
+    mockParams = { id: 'p1' };
+    mockApi.getPost.mockRejectedValue(new Error('network'));
+    mockApi.getComments.mockRejectedValue(new Error('network'));
+    const { unmount } = render(<PostScreen />);
+    fireEvent.press(await screen.findByText('Try again'));
+    await waitFor(() => expect(mockApi.getPost).toHaveBeenCalledTimes(2));
+    unmount();
+    mockSaved = { 'feed:me': { data: [post()], next_cursor: null } };
+    render(<PostScreen />);
+    expect(await screen.findByText('Leg day')).toBeOnTheScreen();
+    expect(screen.queryByText('Try again')).not.toBeOnTheScreen();
   });
 
   it('says so when the post is gone', async () => {

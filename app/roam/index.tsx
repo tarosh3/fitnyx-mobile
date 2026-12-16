@@ -26,6 +26,7 @@ import { startGoalTracker } from '@/src/features/roam/goalTracker';
 import { getRecordingFor } from '@/src/features/roam/recordingStore';
 import { useRoamActivities } from '@/src/features/roam/useRoamActivities';
 import { useRoamRecording } from '@/src/features/roam/useRoamRecording';
+import { countUse } from '@/src/features/usage/store';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { type as font } from '@/src/styles/tokens';
 import type { ActivitySummary } from '@/src/lib/api/activities';
@@ -108,7 +109,10 @@ export default function RoamScreen() {
       if (result === 'granted') {
         // Today's goals and what was done before this Roam, for the live rings + alerts.
         const meta = await getRecordingFor(user?.id);
-        if (meta && ghost) await startGhost(meta.clientId, ghost).catch(() => undefined);
+        if (meta && ghost) {
+          await startGhost(meta.clientId, ghost).catch(() => undefined);
+          countUse('roam_race');
+        }
         if (meta) {
           await startGoalTracker({
             clientId: meta.clientId, type, goals: activityGoals(goals.data), before: today.day, weightKg: goals.data?.weight_kg ?? null,

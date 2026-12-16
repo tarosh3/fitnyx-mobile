@@ -1,17 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, Check, Plus, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Check, Link2, Plus, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useRoutines } from '@/src/features/workouts/hooks';
 import { describeTarget, fmtKg, trackingOf } from '@/src/features/workouts/model';
+import { type Groups, groupsAfterMove, linkNext, supersetPlace, tidyGroups } from '@/src/features/workouts/supersets';
 import { TEMPLATES } from '@/src/features/workouts/templates';
 import { BottomBar, Button, TopBar, useBottomBarSpace } from '@/src/features/workouts/ui/Chrome';
 import { ExercisePicker } from '@/src/features/workouts/ui/ExercisePicker';
 import { ExerciseThumb } from '@/src/features/workouts/ui/ExerciseThumb';
+import { SupersetTag } from '@/src/features/workouts/ui/SupersetTag';
 import { StepperSheet, stepFieldsFor, type StepField } from '@/src/features/workouts/ui/StepperSheet';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { useOfflineAware } from '@/src/hooks/useOfflineAware';
+import { countUse } from '@/src/features/usage/store';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { createRoutine, getRoutine, updateRoutine, type RoutineExerciseInput } from '@/src/lib/api/routines';
 import { fetchExerciseWithCache } from '@/src/lib/offline';
@@ -20,6 +23,8 @@ import { radii, spacing, type } from '@/src/styles/tokens';
 
 type Item = RoutineExerciseInput & { exercise?: Exercise };
 const MAX = 15;
+const groupsOf = (items: Item[]): Groups => items.map((it) => it.superset_group ?? null);
+const regroup = (items: Item[], groups: Groups): Item[] => items.map((it, i) => ({ ...it, superset_group: groups[i] ?? undefined }));
 
 function defaultsFor(ex: Exercise): RoutineExerciseInput {
   const t = trackingOf(ex);
@@ -54,7 +59,7 @@ export default function RoutineEditor() {
         setTitle(r.title);
         setItems(r.exercises.map((e) => ({
           exercise_uuid: e.exercise_uuid, exercise: e.exercise, target_sets: e.target_sets, target_reps: e.target_reps,
-          target_weight_kg: e.target_weight_kg, target_duration_sec: e.target_duration_sec, target_distance_m: e.target_distance_m, rest_seconds: e.rest_seconds,
+          target_weight_kg: e.target_weight_kg, target_duration_sec: e.target_duration_sec, target_distance_m: e.target_distance_m, rest_seconds: e.rest_seconds, superset_group: e.superset_group ?? undefined,
         })));
       })
       .catch(() => toast('Couldn’t load this routine. Check your connection.', 'error'))
@@ -75,7 +80,18 @@ export default function RoutineEditor() {
     if (j < 0 || j >= p.length) return p;
     const next = [...p];
     [next[i], next[j]] = [next[j], next[i]];
-    return next;
+    return regroup(next, groupsAfterMove(groupsOf(next), j));
+  });
+  const remove = (i: number) => setItems((p) => {
+    const next = p.filter((_, j) => j !== i);
+    return regroup(next, tidyGroups(groupsOf(next)));
+  });
+  /** The link between two rows: joins them, or splits the superset there. */
+  const toggleLink = (i: number) => setItems((p) => {
+    const g = groupsOf(p);
+    if (g[i] == null || g[i] !== g[i + 1]) return regroup(p, linkNext(g, i));
+    const below = Math.max(0, ...g.map((x) => x ?? 0)) + 1;
+    return regroup(p, tidyGroups(g.map((x, j) => (j > i && x === g[i] ? below : x))));
   });
 
   const save = async () => {
@@ -99,6 +115,7 @@ export default function RoutineEditor() {
     }
   };
 
+  const groups = groupsOf(items);
   const current = editing != null ? items[editing] : null;
   const t = current ? trackingOf(current.exercise) : 'weight_reps';
   const fields: StepField[] = !current ? [] : t === 'cardio'
@@ -149,11 +166,15 @@ export default function RoutineEditor() {
             </View>
           ) : (
             <View style={[styles.list, { backgroundColor: c.card, borderColor: c.border }]}>
-              {items.map((it, i) => (
-                <View key={`${it.exercise_uuid}-${i}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}>
+              {items.map((it, i) => {
+                const place = supersetPlace(groups, i);
+                const linked = groups[i] != null && groups[i] === groups[i + 1];
+                return (
+                <View key={`${it.exercise_uuid}-${i}`} style={[styles.row, { zIndex: items.length - i }, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}>
                   <ExerciseThumb exercise={it.exercise} size={44} />
                   <Pressable style={styles.grow} onPress={() => setEditing(i)} accessibilityRole="button"
                     accessibilityLabel={`${it.exercise?.title}, ${describeTarget(trackingOf(it.exercise), it)}. Change targets`}>
+                    {place ? <SupersetTag place={place} /> : null}
                     <Text style={[styles.name, { color: c.text }]} numberOfLines={2}>{it.exercise?.title ?? 'Exercise'}</Text>
                     <Text style={[styles.target, { color: c.accent }]}>{describeTarget(trackingOf(it.exercise), it)} · change</Text>
                   </Pressable>
@@ -163,13 +184,24 @@ export default function RoutineEditor() {
                   <Pressable onPress={() => move(i, 1)} disabled={i === items.length - 1} accessibilityRole="button" accessibilityLabel={`Move ${it.exercise?.title} down`} style={[styles.tiny, i === items.length - 1 && styles.dim]}>
                     <ArrowDown size={20} color={c.text} />
                   </Pressable>
-                  <Pressable onPress={() => setItems((p) => p.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={`Remove ${it.exercise?.title}`} style={styles.tiny}>
+                  <Pressable onPress={() => remove(i)} accessibilityRole="button" accessibilityLabel={`Remove ${it.exercise?.title}`} style={styles.tiny}>
                     <X size={20} color={c.destructive} />
                   </Pressable>
+                  {i < items.length - 1 ? (
+                    <Pressable testID={`editor-link-${i}`} onPress={() => { if (!linked) countUse('superset'); toggleLink(i); }} hitSlop={10} accessibilityRole="switch" accessibilityState={{ checked: linked }}
+                      accessibilityLabel={`Superset ${it.exercise?.title} with ${items[i + 1].exercise?.title}`}
+                      style={[styles.link, linked ? { backgroundColor: c.primary, borderColor: c.primary } : { backgroundColor: c.card, borderColor: c.border }]}>
+                      <Link2 size={15} color={linked ? c.primaryText : c.mutedText} />
+                    </Pressable>
+                  ) : null}
                 </View>
-              ))}
+                );
+              })}
             </View>
           )}
+          {items.length > 1 ? (
+            <Text style={[styles.meta, styles.linkHint, { color: c.mutedText }]}>Tap the link between two exercises to make a superset: both back to back, then rest.</Text>
+          ) : null}
           <Pressable testID="editor-add" disabled={items.length >= MAX} onPress={() => setPickerOpen(true)} accessibilityRole="button"
             style={({ pressed }) => [styles.add, { borderColor: c.border }, items.length >= MAX && styles.dim, pressed && { opacity: 0.7 }]}>
             <Plus size={20} color={c.accent} /><Text style={[styles.addText, { color: c.accent }]}>Add exercises</Text>
@@ -220,10 +252,13 @@ const styles = StyleSheet.create({
   meta: { fontFamily: type.weight.regular, fontSize: 14 },
   emptyCard: { borderRadius: radii.xl, borderWidth: StyleSheet.hairlineWidth, padding: spacing.lg },
   list: { borderRadius: radii.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm + 2, paddingLeft: spacing.md, paddingRight: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md + 2, paddingLeft: spacing.md, paddingRight: spacing.xs },
   grow: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center' },
   name: { fontFamily: type.weight.bold, fontSize: 16 },
   target: { fontFamily: type.weight.semibold, fontSize: 14, fontVariant: ['tabular-nums'] },
+  /** Sits on the line between two rows, under the pictures. */
+  link: { position: 'absolute', left: spacing.md + 8, bottom: -14, zIndex: 1, width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  linkHint: { marginTop: spacing.sm },
   tiny: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.3 },
   add: { minHeight: 60, borderRadius: radii.xl, borderWidth: 2, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.md },

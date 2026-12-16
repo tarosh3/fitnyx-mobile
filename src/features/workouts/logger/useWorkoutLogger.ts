@@ -7,6 +7,8 @@ import { loadProgramTargets, programDayLabel } from '@/src/features/program/data
 import { applyTargets } from '@/src/features/program/model';
 import { plannedForSwap } from '@/src/features/workouts/today/model';
 import { loadTodayRun, saveTodayRun, type TodayRun } from '@/src/features/workouts/today/store';
+import { loadSupersets, saveSupersets } from '@/src/features/workouts/logger/supersetStore';
+import { type Groups, groupsAfterMove, linkNext, tidyGroups, unlinkTarget } from '@/src/features/workouts/supersets';
 import { moveItem } from '@/src/features/workouts/ui/dragOrder';
 import { useOfflineAware } from '@/src/hooks/useOfflineAware';
 import { fetchExerciseHistory, type ExerciseHistory } from '@/src/lib/api/exercises';
@@ -26,6 +28,9 @@ import type { Exercise } from '@/src/types/exercise';
 // Sets are saved on the phone first and synced in the background: a weak signal
 // must never hold up a ✓.
 const LOCAL_FIRST = { localFirst: true };
+
+const groupsOf = (blocks: Block[]): Groups => blocks.map((b) => b.superset ?? null);
+const withGroups = (blocks: Block[], groups: Groups): Block[] => blocks.map((b, i) => ((b.superset ?? null) === groups[i] ? b : { ...b, superset: groups[i] }));
 
 export interface LoggedResult {
   log: ExerciseLog;
@@ -127,7 +132,9 @@ export function useWorkoutLogger(sessionId: string) {
         ...planned.map(async (p, i) => newBlock(p.exercise_uuid, p, p.exercise ?? (await fetchExerciseWithCache(p.exercise_uuid).catch(() => null)), byExercise.get(p.exercise_uuid) ?? [], i)),
         ...adHoc.map(async (u, i) => newBlock(u, null, await fetchExerciseWithCache(u).catch(() => null), byExercise.get(u) ?? [], planned.length + i)),
       ]);
-      setBlocks(next);
+      // Changed during this workout (kept on the phone), else as the routine has them.
+      const mine = await loadSupersets(sessionId).catch(() => null);
+      setBlocks(withGroups(next, tidyGroups(next.map((b) => (mine ? mine[b.uuid] : b.planned?.superset_group) ?? null))));
       next.forEach((b) => enrich(b.uuid));
       if (!isOffline && planned.length) {
         cacheExercisesForDay(planned.map((p) => p.exercise_uuid)).catch(() => undefined);
@@ -163,6 +170,12 @@ export function useWorkoutLogger(sessionId: string) {
     todayRun.current = { ...todayRun.current, items: blocksRef.current.flatMap((b) => (b.planned ? [b.planned] : [])) };
     saveTodayRun(todayRun.current).catch(() => undefined);
   }, [plannedOrder, loading]);
+
+  const supersets = blocks.map((b) => `${b.uuid}:${b.superset ?? ''}`).join();
+  useEffect(() => {
+    if (loading || !blocksRef.current.length) return;
+    saveSupersets(sessionId, Object.fromEntries(blocksRef.current.flatMap((b) => (b.superset != null ? [[b.uuid, b.superset]] : [])))).catch(() => undefined);
+  }, [supersets, loading]);
 
   const patch = (bi: number, fn: (b: Block) => Block) => setBlocks((prev) => prev.map((b, i) => (i === bi ? fn(b) : b)));
 
@@ -229,19 +242,31 @@ export function useWorkoutLogger(sessionId: string) {
       return newBlock(e.uuid, null, e, [], prev.length + i);
     })]);
 
-  const removeBlock = (bi: number) => setBlocks((prev) => prev.filter((_, i) => i !== bi));
-  const moveBlock = (from: number, to: number) => setBlocks((prev) => moveItem(prev, from, to));
+  const removeBlock = (bi: number) => setBlocks((prev) => {
+    const next = prev.filter((_, i) => i !== bi);
+    return withGroups(next, tidyGroups(groupsOf(next)));
+  });
+  const moveBlock = (from: number, to: number) => setBlocks((prev) => {
+    const next = moveItem(prev, from, to);
+    return withGroups(next, groupsAfterMove(groupsOf(next), to));
+  });
+  const supersetWithNext = (bi: number) => setBlocks((prev) => withGroups(prev, linkNext(groupsOf(prev), bi)));
+  const leaveSuperset = (bi: number) => setBlocks((prev) => {
+    const to = unlinkTarget(groupsOf(prev), bi);
+    const next = moveItem(prev.map((b, i) => (i === bi ? { ...b, superset: null } : b)), bi, to);
+    return withGroups(next, tidyGroups(groupsOf(next)));
+  });
   /** `planned` = targets to carry (a suggested replacement). */
   const swapBlock = (bi: number, e: Exercise, planned?: WorkoutDayExercise) => {
     patch(bi, (b) => {
       const row = planned ?? (todayRun.current && b.planned ? plannedForSwap(e, b.planned) : null);
-      return { ...newBlock(e.uuid, row, e, [], bi), key: `${e.uuid}-swap-${b.key}` };
+      return { ...newBlock(e.uuid, row, e, [], bi), key: `${e.uuid}-swap-${b.key}`, superset: b.superset };
     });
     enrich(e.uuid);
   };
 
   return {
     session, setSession, blocks, loading, error, plannedMissing, planTitle, reload: load,
-    logPending, setDraft, updateLog, deleteLog, attachLog, addSet, removePending, addExercises, removeBlock, moveBlock, swapBlock,
+    logPending, setDraft, updateLog, deleteLog, attachLog, addSet, removePending, addExercises, removeBlock, moveBlock, swapBlock, supersetWithNext, leaveSuperset,
   };
 }

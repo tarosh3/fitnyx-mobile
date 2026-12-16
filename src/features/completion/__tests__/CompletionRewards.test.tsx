@@ -21,6 +21,6 @@ it('gives no medal to a Roam that earned nothing', () => {
 });
 
 it('shows the streak only when there is one to show', () => {
-  expect(render(<CompletionRewards screen="workout" xp={300} streak={3} />).getByText('3 days')).toBeOnTheScreen();
+  expect(render(<CompletionRewards screen="workout" xp={300} streak={3} />).getByText('3 weeks')).toBeOnTheScreen();
   expect(render(<CompletionRewards screen="roam" xp={300} />).queryByText('Current streak')).not.toBeOnTheScreen();
 });

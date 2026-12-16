@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import { useCachedResource } from '@/src/features/workouts/hooks';
+import { useReturnRefresh } from '@/src/hooks/useReturnRefresh';
 import { getNotifications, markNotificationsRead, type NotificationList } from '@/src/lib/api/notifications';
 import { cacheKeys, cacheTTL } from '@/src/lib/cache';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -10,6 +11,7 @@ export function useNotifications() {
   const { user } = useAuth();
   const resource = useCachedResource<NotificationList>(user ? cacheKeys.notifications(user.id) : null, getNotifications, cacheTTL.SHORT);
   const { data, setData, refresh } = resource;
+  useReturnRefresh(refresh);
 
   /**
    * Clears the badge at once, then tells the server and reloads — the focus

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeftRight, ArrowUp, PlayCircle, Repeat, Trash2 } from 'lucide-react-native';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Link2, PlayCircle, Repeat, Trash2, Unlink2 } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +12,11 @@ interface Props {
   setsLogged: number;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  /** Name of the exercise below it, when the two can be joined. */
+  supersetWith: string | null;
+  inSuperset: boolean;
+  onSuperset: () => void;
+  onLeaveSuperset: () => void;
   onHowTo: () => void;
   onMachineTaken: () => void;
   onSwap: () => void;
@@ -21,7 +26,7 @@ interface Props {
 }
 
 /** ⋯ on an exercise: everything secondary lives here, never in the main path. */
-export function BlockMenuSheet({ visible, name, setsLogged, canMoveUp, canMoveDown, onHowTo, onMachineTaken, onSwap, onMove, onRemove, onClose }: Props) {
+export function BlockMenuSheet({ visible, name, setsLogged, canMoveUp, canMoveDown, supersetWith, inSuperset, onSuperset, onLeaveSuperset, onHowTo, onMachineTaken, onSwap, onMove, onRemove, onClose }: Props) {
   const c = useThemeColors();
   const item = (Icon: typeof PlayCircle, label: string, hint: string | null, onPress: () => void, opts: { danger?: boolean; disabled?: boolean } = {}) => (
     <Pressable onPress={onPress} disabled={opts.disabled} accessibilityRole="button" accessibilityState={{ disabled: !!opts.disabled }}
@@ -40,6 +45,8 @@ export function BlockMenuSheet({ visible, name, setsLogged, canMoveUp, canMoveDo
         {item(PlayCircle, 'How to do it', 'Video and steps', onHowTo)}
         {item(ArrowLeftRight, 'Machine taken?', setsLogged ? 'Only before you log a set' : 'Same muscles, something else', onMachineTaken, { disabled: setsLogged > 0 })}
         {item(Repeat, 'Swap exercise', setsLogged ? 'Only before you log a set' : 'Pick a different one', onSwap, { disabled: setsLogged > 0 })}
+        {supersetWith ? item(Link2, 'Superset with next', `${supersetWith}, back to back`, onSuperset) : null}
+        {inSuperset ? item(Unlink2, 'Take out of superset', null, onLeaveSuperset) : null}
         {item(ArrowUp, 'Move up', 'Or hold the exercise and drag it', () => onMove(-1), { disabled: !canMoveUp })}
         {item(ArrowDown, 'Move down', null, () => onMove(1), { disabled: !canMoveDown })}
         {item(Trash2, 'Remove from workout', setsLogged ? `Also deletes ${setsLogged} logged set${setsLogged === 1 ? '' : 's'}` : null, onRemove, { danger: true })}

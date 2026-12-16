@@ -1,6 +1,6 @@
 import type { Post } from '@/src/lib/api/posts';
 import {
-  shareables, unseenCount,
+  refreshedPages, shareables, unseenCount,
   caughtUpIndex, describeLift, draftChanges, displayName, newestAt, postAge, postErrorMessage, postHighlight, postStats, postTitle,
   propsLine, smartTitle, withPending,
 } from '../model';
@@ -132,6 +132,29 @@ describe('feed model', () => {
   });
 });
 
+describe('refreshedPages', () => {
+  const at = (h: number, over: Partial<Post> = {}) => post({ id: `h${h}`, created_at: `2026-12-08T${String(h).padStart(2, '0')}:00:00Z`, ...over });
+  const ids = (l: { posts: Post[] }) => l.posts.map((p) => p.id);
+  const loaded = { posts: [at(12), at(11), at(10), at(9)], cursor: 'after-9' };
+
+  it('keeps the older pages and where to load next', () => {
+    const out = refreshedPages(loaded, { posts: [at(13), at(12, { props_count: 9 })], cursor: 'after-12' });
+    expect(ids(out)).toEqual(['h13', 'h12', 'h11', 'h10', 'h9']);
+    expect(out.posts[1].props_count).toBe(9);
+    expect(out.cursor).toBe('after-9');
+  });
+  it('drops a post deleted inside the refreshed part', () => {
+    expect(ids(refreshedPages(loaded, { posts: [at(12), at(10)], cursor: 'after-10' }))).toEqual(['h12', 'h10', 'h9']);
+  });
+  it('starts over when there would be a hole, or when the new page is everything', () => {
+    const far = { posts: [at(20), at(19)], cursor: 'after-19' };
+    expect(refreshedPages(loaded, far)).toBe(far);
+    const all = { posts: [at(12)], cursor: null };
+    expect(refreshedPages(loaded, all)).toBe(all);
+    expect(refreshedPages(null, far)).toBe(far);
+  });
+});
+
 describe('shareables', () => {
   const session = (over: object) => ({ id: 's1', plan_name: 'Leg day', workout_date: '2026-12-08', started_at: '2026-12-08T07:00:00Z', completed_at: '2026-12-08T08:00:00Z',
     status: 'completed', total_duration_sec: 3600, exercise_count: 1, total_sets: 4, total_volume_kg: 100, exercises: [], ...over });
@@ -143,5 +166,8 @@ describe('shareables', () => {
       ['r1', 'River loop', '5.23 km · 31 min', undefined],
       ['s1', 'Leg day', '1 exercise · 4 sets', 'p9'],
     ]);
+  });
+  it('marks what is shared but still waiting on the phone', () => {
+    expect(shareables([session({})], [roam], [], new Set(['s1'])).map((x) => [x.id, !!x.queued])).toEqual([['r1', false], ['s1', true]]);
   });
 });

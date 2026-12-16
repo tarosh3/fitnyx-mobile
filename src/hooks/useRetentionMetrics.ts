@@ -11,7 +11,6 @@ import { useWorkout } from '@/src/providers/WorkoutProvider';
 type MetricsPayload = Omit<RetentionMetrics, 'loading' | 'activeSession'>;
 
 export interface RetentionMetrics {
-  streakDays: number;
   xp: number;
   level: number;
   nextLevelXp: number;
@@ -33,7 +32,6 @@ export interface RetentionMetrics {
 }
 
 const DEFAULTS: RetentionMetrics = {
-  streakDays: 0,
   xp: 0,
   level: 1,
   nextLevelXp: 1000,
@@ -66,7 +64,7 @@ async function fetchRetentionMetrics(userId?: string): Promise<MetricsPayload> {
 
   const sessions = dashboard.sessions || [];
   const stats = calculateStats(sessions);
-  const { streak, weeklyStats } = stats;
+  const { weeklyStats } = stats;
   // Prefer the server's lifetime total: `sessions` is only the last 50, so a
   // client-side sum stops growing (and can drop) past 50 workouts.
   const xp = dashboard.lifetime_xp && dashboard.lifetime_xp > 0 ? dashboard.lifetime_xp : stats.xp;
@@ -84,7 +82,6 @@ async function fetchRetentionMetrics(userId?: string): Promise<MetricsPayload> {
   }
 
   return {
-    streakDays: streak,
     xp,
     level,
     nextLevelXp: level * 1500,
@@ -179,39 +176,8 @@ export function useRetentionMetrics(userId?: string) {
 export { retentionMetricsKey } from '@/src/hooks/queryKeys';
 
 function calculateStats(sessions: DashboardSession[]) {
-  let streak = 0;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-
-  const sessionDates = new Set(
-    sessions
-      .filter((session) => session.status === 'completed')
-      .map((session) => {
-        const date = new Date(session.finished_at || session.started_at);
-        date.setHours(0, 0, 0, 0);
-        return date.getTime();
-      })
-  );
-
-  let checkDate = new Date(today);
-  if (!sessionDates.has(checkDate.getTime())) {
-    checkDate.setDate(checkDate.getDate() - 1);
-    if (sessionDates.has(checkDate.getTime())) {
-      streak = 1;
-      checkDate.setDate(checkDate.getDate() - 1);
-      while (sessionDates.has(checkDate.getTime())) {
-        streak += 1;
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
-    }
-  } else {
-    streak = 1;
-    checkDate.setDate(checkDate.getDate() - 1);
-    while (sessionDates.has(checkDate.getTime())) {
-      streak += 1;
-      checkDate.setDate(checkDate.getDate() - 1);
-    }
-  }
 
   let totalXp = 0;
   const oneWeekAgo = new Date(today);
@@ -240,7 +206,6 @@ function calculateStats(sessions: DashboardSession[]) {
   const weeklyCalories = Math.round((weeklyDuration / 3600) * 350);
 
   return {
-    streak,
     xp: totalXp,
     level,
     weeklyStats: {

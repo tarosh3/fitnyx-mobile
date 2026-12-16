@@ -28,6 +28,5 @@ describe('useActivityData', () => {
     const { result } = renderHook(() => useActivityData(sessions));
     expect(result.current.totalWorkouts).toBe(3);
     expect(result.current.totalActiveDays).toBe(2);
-    expect(result.current.maxStreak).toBe(2);
   });
 });

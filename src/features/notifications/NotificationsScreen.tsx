@@ -59,7 +59,7 @@ export function NotificationsScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} />}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Empty text="Nothing yet. Friend requests and Arena moves show up here." />
+              <Empty text="Nothing yet. Friend requests, squad news and Arena moves show up here." />
             </View>
           }
         />

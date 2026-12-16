@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-export type WorkoutActivityDetails = { title: string; sets: number; volumeKg: number; restEnd?: number };
+export type WorkoutActivityDetails = { title: string; sets: number; volumeKg: number; restEnd?: number; /** What comes after the rest, for the alert. */ restNext?: string };
 const empty: WorkoutActivityDetails = { title: 'Workout', sets: 0, volumeKg: 0 };
 const values = new Map<string, WorkoutActivityDetails>();
 const listeners = new Set<() => void>();

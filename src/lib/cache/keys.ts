@@ -27,7 +27,11 @@ export const cacheKeys = {
   // What to train today, per local day; the targets of the one started from it.
   todayWorkout: (userId: string, date: string) => `workouts:today:${userId}:${date}`,
   todayRun: 'workouts:today-run',
+  sessionSupersets: 'workouts:session-supersets',
   workoutLiveActivity: 'workouts:live-activity',
+  /** Set once the rest alert has asked for notification permission. */
+  restAlertAsked: 'workouts:rest-alert-asked',
+  exactAlarmHintClosed: 'workouts:exact-alarm-hint-closed',
   workoutNotificationOpen: 'workouts:notification-open',
   roamActivity: (userId: string, id: string) => `roam:activity:${userId}:${id}`,
   // Diet — per local day / range, user-scoped so accounts on one device never mix.
@@ -65,6 +69,10 @@ export const cacheKeys = {
   arenaBoard: (userId: string, board: string, scope: string, period: string, date: string) => `arena:${userId}:${board}:${scope}:${period}:${date}`,
   // In-app notifications (GET /notifications) — the list and the bell's unread badge.
   notifications: (userId: string) => `notifications:${userId}`,
+  // Feature opens not reported yet (POST /usage).
+  usageCounts: (userId: string) => `usage:counts:${userId}`,
+  // My squad + invitations waiting (GET /squads), shown offline.
+  squad: (userId: string) => `squad:${userId}`,
   // Posts: the friends feed's first page, one post, its comments; which post a
   // Roam / workout became (set when posted from this phone); the newest feed
   // post seen (the "caught up" line); muted user ids (GET /friends/mutes).

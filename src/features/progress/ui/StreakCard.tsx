@@ -7,6 +7,7 @@ import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { ProgressDay, ProgressSummary } from '@/src/lib/api/progress';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { monthGrid, monthName } from '../range';
+import { streakLine } from '../weekStreak';
 import { BigNumber, Muted } from './bits';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -17,12 +18,6 @@ export function heatLevel(d?: ProgressDay): 0 | 1 | 2 | 3 {
   const mins = (d.workout_sec + d.roam_sec) / 60;
   if (mins >= 90 || (d.workouts > 0 && d.roams > 0)) return 3;
   return mins >= 30 ? 2 : 1;
-}
-
-function streakLine(s: ProgressSummary['streak']): string {
-  if (s.current_weeks === 0) return s.best_weeks > 0 ? `Train this week to start a new one · Best ${s.best_weeks}` : 'Train once this week to start one';
-  const best = s.best_weeks > s.current_weeks ? ` · Best ${s.best_weeks}` : ' · Your best yet';
-  return (s.this_week ? 'This week counts already' : `Train by Sunday to make it ${s.current_weeks + 1}`) + best;
 }
 
 export function StreakCard({ streak, days, today }: { streak?: ProgressSummary['streak']; days: ProgressDay[]; today: string }) {

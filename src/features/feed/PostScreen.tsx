@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IllustratedEmpty } from '@/src/components/art/Illustration';
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { Screen } from '@/src/components/ui/Screen';
@@ -26,8 +27,8 @@ export function PostScreen() {
   const insets = useSafeAreaInsets();
   const { id, comment } = useLocalSearchParams<{ id: string; comment?: string }>();
   const me = useMe();
-  const { post, notFound } = usePost(id);
-  const { comments, setComments, failed } = useComments(id, me);
+  const { post, notFound, failed: postFailed, refresh } = usePost(id);
+  const { comments, setComments, failed, refresh: refreshComments } = useComments(id, me);
   const actions = usePostActions();
   const talk = useCommentActions(post, me, setComments);
   const [text, setText] = useState('');
@@ -75,7 +76,10 @@ export function PostScreen() {
     <Screen scroll={false} contentContainerStyle={styles.content}>
       <PageHeader title="Post" backTo="/feed" />
       <View style={styles.flex}>
-        {!post ? <BrandLoader style={styles.spinner} color={c.accent} /> : (
+        {!post && postFailed ? (
+          <IllustratedEmpty art="start" title="Couldn’t load this post" detail="Check your connection, then try again."
+            action="Try again" onAction={() => { refresh(); refreshComments(); }} />
+        ) : !post ? <BrandLoader style={styles.spinner} color={c.accent} /> : (
           <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             <PostCard full post={post} onProps={() => actions.toggleProps(post)} onDoubleTap={() => actions.giveProps(post)}
               onMenu={() => setMenuOpen(true)} onComment={() => inputRef.current?.focus()} />

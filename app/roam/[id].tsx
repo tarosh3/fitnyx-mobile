@@ -30,7 +30,7 @@ import { buildGhost } from '@/src/features/roam/ghost';
 import { getRaceResult, setPendingRace, type RaceResult } from '@/src/features/roam/ghostStore';
 import { roamCardData } from '@/src/features/share/cardData';
 import { ShareCardSheet } from '@/src/features/share/ShareCardSheet';
-import { retentionMetricsKey } from '@/src/hooks/useRetentionMetrics';
+import { progressKey, retentionMetricsKey } from '@/src/hooks/queryKeys';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { isAuthError } from '@/src/lib/api';
 import {
@@ -145,6 +145,7 @@ export default function RoamDetailScreen() {
       await cacheInvalidate(cacheKeys.roamActivity(user.id, activityId));
       await cacheInvalidate(cacheKeys.roamActivities(user.id));
       queryClient.invalidateQueries({ queryKey: retentionMetricsKey(user.id) }); // its XP is gone
+      queryClient.invalidateQueries({ queryKey: progressKey });
       router.dismissTo('/roam'); // the list underneath, not a second copy
     } catch {
       setError('Could not delete this Roam. Try again.');

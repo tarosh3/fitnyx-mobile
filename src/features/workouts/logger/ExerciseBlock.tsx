@@ -7,6 +7,8 @@ import { type Block, blockDone, pendingRows } from '@/src/features/workouts/logg
 import { hasTimer, lastText, SetHeader, SetRow } from '@/src/features/workouts/logger/SetRow';
 import { beatLastHint, describeTarget, fmtKg, logToDraft, plural, trackingOf } from '@/src/features/workouts/model';
 import { ExerciseThumb } from '@/src/features/workouts/ui/ExerciseThumb';
+import { type SupersetPlace, supersetLabel } from '@/src/features/workouts/supersets';
+import { SupersetTag } from '@/src/features/workouts/ui/SupersetTag';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
@@ -21,6 +23,7 @@ interface Props {
   bi: number;
   expanded: boolean;
   hold: HoldTimer | null;
+  superset?: SupersetPlace | null;
   onToggle: () => void;
   onOpenExercise: () => void;
   onMenu: () => void;
@@ -36,7 +39,7 @@ interface Props {
 }
 
 /** One exercise in the live workout: collapsed to a line, or its set rows. */
-export function ExerciseBlock({ block: b, bi, expanded, hold, onToggle, onOpenExercise, onMenu, onEditPending, onCheckPending, onEditLog, onHoldTimer, onAddSet, onGuided, dragGesture }: Props) {
+export function ExerciseBlock({ block: b, bi, expanded, hold, superset, onToggle, onOpenExercise, onMenu, onEditPending, onCheckPending, onEditLog, onHoldTimer, onAddSet, onGuided, dragGesture }: Props) {
   const c = useThemeColors();
   const t = trackingOf(b.exercise);
   const name = b.exercise?.title ?? 'Exercise';
@@ -64,7 +67,8 @@ export function ExerciseBlock({ block: b, bi, expanded, hold, onToggle, onOpenEx
         ) : null}
       </Pressable>
       <Pressable onPress={onToggle} style={styles.titles} accessibilityRole="button" accessibilityState={{ expanded }}
-        accessibilityLabel={`${name}. ${summary}. ${expanded ? 'Collapse' : 'Show sets'}`}>
+        accessibilityLabel={`${name}. ${superset ? `${supersetLabel(superset)}. ` : ''}${summary}. ${expanded ? 'Collapse' : 'Show sets'}`}>
+        {superset ? <SupersetTag place={superset} /> : null}
         <Text style={[styles.name, { color: c.text }]} numberOfLines={2}>{name}</Text>
         <Text style={[styles.meta, { color: done ? c.accent : c.mutedText }]} numberOfLines={1}>{expanded && meta ? meta : summary}</Text>
       </Pressable>

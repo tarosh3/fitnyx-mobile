@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CompletionHero } from '@/src/components/ui/CompletionHero';
 import { CompletionMetrics } from '@/src/features/completion/CompletionMetrics';
 import { CompletionRewards } from '@/src/features/completion/CompletionRewards';
+import { useWeekStreak, weeksAfterTraining } from '@/src/features/progress/weekStreak';
 import { PostComposerCard } from '@/src/features/feed/ui/PostComposerCard';
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { useRoutines, useWorkoutHistory } from '@/src/features/workouts/hooks';
@@ -18,11 +19,11 @@ import { useSessionDetail } from '@/src/features/workouts/history/useSessionDeta
 import { sessionCardData } from '@/src/features/workouts/history/workoutCard';
 import { describeSet, fmtClock, fmtKm, fmtVolume, plural, workoutXp } from '@/src/features/workouts/model';
 import { ExerciseThumb } from '@/src/features/workouts/ui/ExerciseThumb';
+import { loadSupersets } from '@/src/features/workouts/logger/supersetStore';
 import { GritCard } from '@/src/features/workouts/summary/GritCard';
 import { BottomBar, Button, useBottomBarSpace } from '@/src/features/workouts/ui/Chrome';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { useOfflineAware } from '@/src/hooks/useOfflineAware';
-import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { routineFromSession } from '@/src/lib/api/routines';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -43,7 +44,7 @@ export function SummaryScreen() {
   const d = useSessionDetail(sessionId);
   const history = useWorkoutHistory();
   const routines = useRoutines();
-  const metrics = useRetentionMetrics(user?.id);
+  const streak = useWeekStreak(user?.id);
   const [saving, setSaving] = useState(false);
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [card, setCard] = useState<ShareCardData | null>(null);
@@ -72,7 +73,7 @@ export function SummaryScreen() {
     if (isOffline) { toast('You’re offline — try again when connected', 'error'); return; }
     setSaving(true);
     try {
-      const r = await routineFromSession(sessionId);
+      const r = await routineFromSession(sessionId, undefined, (await loadSupersets(sessionId).catch(() => null)) ?? undefined);
       setSavedAs(r.title);
       if (routines.data) routines.setData([r, ...routines.data]);
       toast(`Saved as “${r.title}”`, 'success');
@@ -123,7 +124,7 @@ export function SummaryScreen() {
           ]} />
         </CompletionHero>
 
-        <CompletionRewards screen="workout" seed={sessionId} xp={xp} streak={Math.max(1, metrics.streakDays ?? 1)} />
+        <CompletionRewards screen="workout" seed={sessionId} xp={xp} streak={weeksAfterTraining(streak)} />
 
         <PostComposerCard kind="workout" sourceId={sessionId} baseTitle={name} prCount={prLogs.length} scrollRef={scrollRef} />
 

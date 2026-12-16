@@ -22,6 +22,7 @@ export interface RoutineExerciseInput {
   target_duration_sec?: number;
   target_distance_m?: number;
   rest_seconds?: number;
+  superset_group?: number;
 }
 
 export interface RoutineInput {
@@ -51,9 +52,9 @@ export async function deleteRoutine(id: string): Promise<void> {
 }
 
 /** Saves the sets logged in a finished workout as a new routine. */
-export function routineFromSession(sessionId: string, title?: string): Promise<Routine> {
+export function routineFromSession(sessionId: string, title?: string, supersets?: Record<string, number>): Promise<Routine> {
   return fetchWithAuth(`/workout-routines/from-session/${sessionId}`, {
     method: 'POST',
-    body: JSON.stringify({ title: title ?? '' }),
+    body: JSON.stringify({ title: title ?? '', supersets }),
   });
 }

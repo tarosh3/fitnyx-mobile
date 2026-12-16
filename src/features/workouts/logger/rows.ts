@@ -21,6 +21,8 @@ export interface Block {
   bestKg: number | null;
   /** Least help ever taken on an assisted exercise (kg). */
   bestAssistKg?: number | null;
+  /** Superset number, shared with its neighbours (see supersets.ts). */
+  superset?: number | null;
 }
 
 export const defaultSetsFor = (ex: Exercise | null) => (trackingOf(ex) === 'cardio' ? 1 : 3);
@@ -74,11 +76,34 @@ export function nextSetNumber(logs: Pick<ExerciseLog, 'set_index'>[]): number {
   return logs.reduce((m, l) => Math.max(m, l.set_index), 0) + 1;
 }
 
-/** "Next: Bench Press · set 2 · 60 kg × 10" for the rest timer. */
-export function nextUp(blocks: Block[], describe: (b: Block, d: DraftSet) => string): string | null {
-  for (const b of blocks) {
-    const rows = pendingRows(b);
-    if (rows.length) return `${b.exercise?.title ?? 'Next exercise'} · set ${b.logs.length + 1} · ${describe(b, rows[0])}`;
-  }
-  return null;
+/** "Next: Bench Press · set 2 · 60 kg × 10" for the rest timer. `at` = the exercise open on screen, when it has sets left. */
+export function nextUp(blocks: Block[], describe: (b: Block, d: DraftSet) => string, at = -1): string | null {
+  const b = at >= 0 && pendingCount(blocks[at]) > 0 ? blocks[at] : blocks[inTurn(blocks, blocks.findIndex((x) => pendingCount(x) > 0))];
+  return b ? `${b.exercise?.title ?? 'Next exercise'} · set ${b.logs.length + 1} · ${describe(b, pendingRows(b)[0])}` : null;
+}
+
+/** In a superset the turn goes to the exercise with the fewest sets done, top first. */
+function inTurn(blocks: Block[], i: number): number {
+  const group = blocks[i]?.superset;
+  if (group == null) return i;
+  return blocks.reduce((best, b, j) =>
+    (b.superset === group && pendingCount(b) > 0 && (pendingCount(blocks[best]) === 0 || b.logs.length < blocks[best].logs.length) ? j : best), i);
+}
+
+/** The exercise to do now: the first unfinished one, taking turns inside a superset. */
+export const currentIndex = (blocks: Block[]) => inTurn(blocks, blocks.findIndex((b) => !blockDone(b)));
+
+/** Logging a set of `blocks[bi]` leaves its superset partner's set to do: straight on, no rest. */
+export function partnerWaits(blocks: Block[], bi: number): boolean {
+  const group = blocks[bi]?.superset;
+  return group != null && blocks.some((b, j) => j !== bi && b.superset === group && pendingCount(b) > 0 && b.logs.length <= blocks[bi].logs.length);
+}
+
+/** Once `log` is added to `blocks[bi]`: whose turn it is in its superset; null when it isn't in one, or the superset is done. */
+export function nextInSuperset(blocks: Block[], bi: number, log: ExerciseLog): number | null {
+  const group = blocks[bi]?.superset;
+  if (group == null) return null;
+  const after = blocks.map((b, i) => (i === bi ? { ...b, logs: [...b.logs, log] } : b));
+  const next = inTurn(after, blocks.findIndex((b) => b.superset === group));
+  return pendingCount(after[next]) > 0 ? next : null;
 }

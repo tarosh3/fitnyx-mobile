@@ -174,6 +174,14 @@ export async function reportContent(input: { post_id?: string; comment_id?: stri
   await fetchWithAuth('/content-reports', { method: 'POST', body: JSON.stringify(input) });
 }
 
+/** Reasons for reporting an answer from Filo. */
+export type AIReportReason = 'unsafe' | 'abuse' | 'nudity' | 'other';
+
+/** Sends a copy of the answer: the chat can be cleared, the report must still make sense. */
+export async function reportFiloAnswer(text: string, reason: AIReportReason): Promise<void> {
+  await fetchWithAuth('/content-reports', { method: 'POST', body: JSON.stringify({ ai_text: text.slice(0, 4000), reason }) });
+}
+
 export async function getMutes(): Promise<string[]> {
   const res: { user_ids: string[] } = await fetchWithAuth('/friends/mutes');
   return res.user_ids;

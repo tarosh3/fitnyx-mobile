@@ -3,7 +3,7 @@ import { isAuthError } from '@/src/lib/api';
 import { getActiveSession, type WorkoutSession } from '@/src/lib/api/workoutSessions';
 import { offlinePauseSession, offlineResumeSession } from '@/src/lib/offline/offlineApi';
 import { getActiveOfflineSessionId, getOfflineSession, isOfflineId, resolveId } from '@/src/lib/offline/offlineStore';
-import { dismiss, NOTIFICATION_ID, rememberOpenRequest, showActiveWorkout } from '@/src/lib/workoutNotification';
+import { dismiss, opensWorkout, rememberOpenRequest, showActiveWorkout } from '@/src/lib/workoutNotification';
 import { getWorkoutState } from '@/src/lib/workoutNotificationState';
 
 const pendingSessions = new Set<string>();
@@ -38,7 +38,7 @@ async function currentSession(): Promise<WorkoutSession | null> {
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   const notification = detail.notification;
   const sessionId = notification?.data?.sessionId;
-  if (notification?.id !== NOTIFICATION_ID || typeof sessionId !== 'string' || !sessionId.trim()) return;
+  if (!opensWorkout(notification?.id) || typeof sessionId !== 'string' || !sessionId.trim()) return;
 
   try {
     const action = detail.pressAction?.id;

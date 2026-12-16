@@ -13,7 +13,7 @@ type MenuChange = 'remove' | 'block';
 
 const CONFIRM: Record<MenuChange, { title: string; text: string; button: string }> = {
   remove: { title: 'Remove friend?', text: 'You’ll stop seeing each other on your friends leaderboards. They aren’t told.', button: 'Remove' },
-  block: { title: 'Block?', text: 'You’ll stop being friends, and they won’t be able to find you or send you requests. They aren’t told.', button: 'Block' },
+  block: { title: 'Block?', text: 'You’ll stop being friends, and they won’t be able to find you or send you requests. If you share a squad, you leave it. They aren’t told.', button: 'Block' },
 };
 
 /**

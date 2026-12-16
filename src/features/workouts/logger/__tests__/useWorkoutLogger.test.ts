@@ -10,7 +10,7 @@ jest.mock('@/src/lib/offline/offlineApi', () => ({
 }));
 jest.mock('@/src/lib/offline/exerciseCache', () => ({ cacheExercisesForDay: jest.fn(async () => {}), fetchExerciseWithCache: jest.fn(async () => null) }));
 jest.mock('@/src/lib/offline/videoCache', () => ({ cacheWorkoutVideos: jest.fn(async () => {}) }));
-jest.mock('@/src/lib/offline/offlineStore', () => ({ getIdMapping: jest.fn(async () => null), isOfflineId: () => false }));
+jest.mock('@/src/lib/offline/offlineStore', () => ({ getIdMapping: jest.fn(async () => null), isOfflineId: () => false, resolveId: async (id: string) => id }));
 jest.mock('@/src/providers/WorkoutProvider', () => ({ useWorkout: () => ({ activeSession: null, setActiveSession: jest.fn() }) }));
 jest.mock('@/src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 const mockLoadProgramTargets = jest.fn(async (_userId: string, _dayId: string): Promise<unknown> => null);
@@ -182,4 +182,25 @@ it('a plain routine swap stays an added exercise', async () => {
   const result = await load();
   act(() => result.current.swapBlock(0, { uuid: 'fly', title: 'Fly' } as any));
   expect(result.current.blocks[0].planned).toBeNull();
+});
+
+describe('supersets', () => {
+  const row = { id: 'e2', exercise_uuid: 'row', target_sets: 3, exercise: { uuid: 'row', title: 'Row' } };
+  const squat = { id: 'e3', exercise_uuid: 'squat', target_sets: 3, exercise: { uuid: 'squat', title: 'Squat' } };
+  const groups = (r: { current: ReturnType<typeof useWorkoutLogger> }) => r.current.blocks.map((b) => [b.uuid, b.superset ?? null]);
+
+  it('follows the routine, and keeps a change made in the workout after reopening it', async () => {
+    const day = { data: [{ ...bench, superset_group: 1 }, { ...row, superset_group: 1 }, squat] };
+    mockGetDayExercises.mockResolvedValue(day);
+    const result = await load();
+    expect(groups(result)).toEqual([['bench', 1], ['row', 1], ['squat', null]]);
+
+    act(() => result.current.leaveSuperset(0));
+    expect(groups(result)).toEqual([['bench', null], ['row', null], ['squat', null]]);
+    act(() => result.current.supersetWithNext(1));
+    expect(groups(result)).toEqual([['bench', null], ['row', 1], ['squat', 1]]);
+
+    await waitFor(async () => expect(await AsyncStorage.getItem('fitnyx-cache:workouts:session-supersets') ?? JSON.stringify(await AsyncStorage.getAllKeys())).toContain('squat'));
+    expect(groups(await load())).toEqual([['bench', null], ['row', 1], ['squat', 1]]);
+  });
 });

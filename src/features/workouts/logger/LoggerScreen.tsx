@@ -18,7 +18,8 @@ import { FinishSheet } from '@/src/features/workouts/logger/FinishSheet';
 import { LoggerHeader, type TimerState } from '@/src/features/workouts/logger/LoggerHeader';
 import { PrCelebration } from '@/src/features/workouts/logger/PrCelebration';
 import { RestBar } from '@/src/features/workouts/logger/RestBar';
-import { blockDone, nextUp, pendingCount, pendingRows } from '@/src/features/workouts/logger/rows';
+import { blockDone, currentIndex, nextInSuperset, nextUp, partnerWaits, pendingCount, pendingRows } from '@/src/features/workouts/logger/rows';
+import { supersetPlace } from '@/src/features/workouts/supersets';
 import { SetEditorSheet } from '@/src/features/workouts/logger/SetEditorSheet';
 import { useHoldTimer } from '@/src/features/workouts/logger/useHoldTimer';
 import { useWorkoutLogger } from '@/src/features/workouts/logger/useWorkoutLogger';
@@ -33,6 +34,7 @@ import { ExercisePicker } from '@/src/features/workouts/ui/ExercisePicker';
 import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { useOfflineAware } from '@/src/hooks/useOfflineAware';
+import { countUse } from '@/src/features/usage/store';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { haptic } from '@/src/lib/haptics';
 import { updateRoutine } from '@/src/lib/api/routines';
@@ -89,13 +91,22 @@ export function LoggerScreen() {
   const title = routine?.title ?? lg.planTitle ?? (live?.plan_id ? 'Today’s workout' : 'Workout');
 
   const blocks = lg.blocks;
-  const currentIdx = blocks.findIndex((b) => !blockDone(b));
+  const currentIdx = currentIndex(blocks);
   const expandedIdx = open ? (open.key ? blocks.findIndex((b) => b.key === open.key) : -1) : currentIdx;
+  const groups = blocks.map((b) => b.superset ?? null);
   const setsDone = blocks.reduce((n, b) => n + b.logs.length, 0);
   const volumeKg = blocks.reduce((total, block) => total + block.logs.reduce((sum, log) => sum + (log.reps ?? 0) * (log.weight_kg ?? 0), 0), 0);
   useEffect(() => {
     if (!lg.loading && isActive) void updateWorkoutDetails(sessionId, { title, sets: setsDone, volumeKg });
   }, [sessionId, lg.loading, isActive, title, setsDone, volumeKg]);
+  // Show the rest bar only while a set still remains to rest before — a
+  // restEnd left over after the final set (or restored from storage) has
+  // no "Next:" and must not linger once the workout is done.
+  const restNext = restEnd ? nextUp(blocks, (b, d) => describeSet(trackingOf(b.exercise), asLog(d)), expandedIdx) : null;
+  useEffect(() => {
+    // The phone's "Rest's over" alert says what comes next too.
+    if (restNext) void updateWorkoutDetails(sessionId, { restNext });
+  }, [sessionId, restNext]);
   const setsLeft = blocks.reduce((n, b) => n + pendingCount(b), 0);
 
   // Opened a finished workout (old link, notification): show it in history instead.
@@ -175,8 +186,14 @@ export function LoggerScreen() {
       // sent — a remaining count of 1 means this was the final set, and a rest
       // bar ("Rest" with no "Next:") would linger after the workout is done.
       const remainingPending = blocks.reduce((n, blk) => n + pendingRows(blk).length, 0);
-      if (res.restSec && remainingPending > 1) void updateWorkoutDetails(sessionId, { restEnd: Date.now() + res.restSec * 1000 });
-      if (pendingCount(b) === 1 && open?.key === b.key) setOpen(null);
+      // In a superset the partner's set comes straight after; the rest is for the end of the round.
+      const straightOn = partnerWaits(blocks, bi);
+      if (straightOn) void updateWorkoutDetails(sessionId, { restEnd: undefined });
+      else if (res.restSec && remainingPending > 1) void updateWorkoutDetails(sessionId, { restEnd: Date.now() + res.restSec * 1000 });
+      // An exercise the user opened themselves: stay with its superset, even when an earlier one isn't finished.
+      const partner = open?.key === b.key ? nextInSuperset(blocks, bi, res.log) : null;
+      if (partner != null) setOpen({ key: blocks[partner].key });
+      else if (pendingCount(b) === 1 && open?.key === b.key) setOpen(null);
     } catch {
       toast('Couldn’t save that set. Try again.', 'error');
     } finally {
@@ -347,7 +364,7 @@ export function LoggerScreen() {
 
         {blocks.map((b, bi) => (
           <DragItem key={b.key} drag={drag} index={bi} onLayout={(e) => { positions.current[bi] = e.nativeEvent.layout.y; }}>
-            {(gesture) => <ExerciseBlock block={b} bi={bi} expanded={bi === expandedIdx} hold={hold.hold} dragGesture={gesture}
+            {(gesture) => <ExerciseBlock block={b} bi={bi} superset={supersetPlace(groups, bi)} expanded={bi === expandedIdx} hold={hold.hold} dragGesture={gesture}
               onToggle={() => setOpen({ key: bi === expandedIdx ? null : b.key })}
               onOpenExercise={() => router.push(`/workouts/exercise/${b.uuid}`)}
               onMenu={() => setMenuBi(bi)}
@@ -364,16 +381,10 @@ export function LoggerScreen() {
           icon={<Plus size={20} color={blocks.length ? c.text : c.primaryText} />} onPress={() => setPicker({ swapBi: null })} style={styles.addBtn} />
       </Animated.ScrollView>
 
-      {(() => {
-        // Show the rest bar only while a set still remains to rest before — a
-        // restEnd left over after the final set (or restored from storage) has
-        // no "Next:" and must not linger once the workout is done.
-        const restNext = restEnd ? nextUp(blocks, (b, d) => describeSet(trackingOf(b.exercise), asLog(d))) : null;
-        return restEnd && restNext ? (
-          <RestBar endTimestamp={restEnd} seconds={Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))} onAdjust={(end) => { void updateWorkoutDetails(sessionId, { restEnd: end }); }} onDone={() => { void updateWorkoutDetails(sessionId, { restEnd: undefined }); }}
-            next={restNext} />
-        ) : null;
-      })()}
+      {restEnd && restNext ? (
+        <RestBar endTimestamp={restEnd} seconds={Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))} onAdjust={(end) => { void updateWorkoutDetails(sessionId, { restEnd: end }); }} onDone={() => { void updateWorkoutDetails(sessionId, { restEnd: undefined }); }}
+          next={restNext} />
+      ) : null}
 
       {eb && evalue ? (
         <SetEditorSheet visible t={et} value={evalue} logged={editor?.kind === 'log'} rpe={elog?.rpe ?? null}
@@ -401,6 +412,10 @@ export function LoggerScreen() {
         canMoveUp={(menuBi ?? 0) > 0} canMoveDown={menuBi != null && menuBi < blocks.length - 1}
         onClose={() => setMenuBi(null)}
         onHowTo={() => { setMenuBi(null); if (mb) router.push(`/workouts/exercise/${mb.uuid}`); }}
+        supersetWith={menuBi != null && blocks[menuBi + 1] && (groups[menuBi] == null || groups[menuBi + 1] !== groups[menuBi]) ? blocks[menuBi + 1].exercise?.title ?? 'the next exercise' : null}
+        inSuperset={menuBi != null && groups[menuBi] != null}
+        onSuperset={() => { if (menuBi != null) { lg.supersetWithNext(menuBi); countUse('superset'); setOpen({ key: mb?.key ?? null }); toast('Superset: rest after the last one'); } setMenuBi(null); }}
+        onLeaveSuperset={() => { if (menuBi != null) lg.leaveSuperset(menuBi); setMenuBi(null); }}
         onMachineTaken={() => { setMenuBi(null); setTakenBi(menuBi); }}
         onSwap={() => { setMenuBi(null); setPicker({ swapBi: menuBi }); }}
         onMove={(d) => { if (menuBi != null) { lg.moveBlock(menuBi, menuBi + d); setOpen({ key: mb?.key ?? null }); setMenuBi(null); } }}

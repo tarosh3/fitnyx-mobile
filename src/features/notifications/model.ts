@@ -18,6 +18,10 @@ export function notificationText(n: AppNotification): string {
     case 'referral_qualified': return `${who(n)} has been active on 10 days: you earned a Spark`;
     case 'post_props': return `${who(n)} gave props to your ${postKind(n)}`;
     case 'post_comment': return `${who(n)} commented on your ${postKind(n)}`;
+    case 'squad_invite': return `${who(n)} invited you to their squad, ${n.data.squad}`;
+    case 'squad_joined': return `${who(n)} joined ${n.data.squad}`;
+    case 'squad_nudge': return `${who(n)} nudged you: ${n.data.squad} needs ${n.data.left === '1' ? '1 more day' : `${n.data.left} more days`} from you`;
+    case 'squad_hit': return `${who(n)} finished it: ${n.data.squad} hit this week’s goal!`;
     default: return 'Something new in FitNyx';
   }
 }
@@ -32,6 +36,10 @@ export function notificationTarget(n: AppNotification): string {
     case 'referral_qualified': return '/referrals';
     case 'post_props':
     case 'post_comment': return n.data.post_id ? `/post/${n.data.post_id}` : '/feed';
+    case 'squad_invite':
+    case 'squad_joined':
+    case 'squad_nudge':
+    case 'squad_hit': return '/squads';
     default: return '/notifications';
   }
 }

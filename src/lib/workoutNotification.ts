@@ -4,12 +4,15 @@ import { Platform } from 'react-native';
 
 import type { WorkoutSession } from '@/src/lib/api/workoutSessions';
 import { cacheKeys } from '@/src/lib/cache/keys';
+import { REST_ALERT_ID } from '@/src/lib/restAlert';
 import { syncWorkoutLiveActivity } from '@/src/lib/workoutLiveActivity';
 import { elapsedForSession, formatWorkoutElapsed, getWorkoutState, workoutActionLabel, type WorkoutNotificationState } from '@/src/lib/workoutNotificationState';
 import { colors } from '@/src/theme/colors';
 
 export const NOTIFICATION_ID = 'active-workout';
 const CHANNEL_ID = 'workout-timer';
+/** The workout card and the rest alert both lead to the open workout. */
+export const opensWorkout = (id?: string) => id === NOTIFICATION_ID || id === REST_ALERT_ID;
 const ARTWORK = require('../../assets/images/workouts/training-hero.jpg');
 const EQUIPMENT = require('../../assets/images/workouts/strength-equipment.png');
 type Action = 'pause' | 'resume' | 'open';
@@ -102,13 +105,13 @@ export async function consumeOpenRequest(): Promise<string | null> {
   const stored = await AsyncStorage.getItem(cacheKeys.workoutNotificationOpen);
   if (stored) await AsyncStorage.removeItem(cacheKeys.workoutNotificationOpen);
   const initial = Platform.OS === 'android' ? await notifee.getInitialNotification() : null;
-  return stored ?? (initial?.notification.id === NOTIFICATION_ID && typeof initial.notification.data?.sessionId === 'string'
+  return stored ?? (opensWorkout(initial?.notification.id) && typeof initial.notification.data?.sessionId === 'string'
     ? initial.notification.data.sessionId : null);
 }
 
 export function onAction(callback: ActionCallback): () => void {
   return notifee.onForegroundEvent(({ type, detail }) => {
-    if (detail.notification?.id !== NOTIFICATION_ID) return;
+    if (!opensWorkout(detail.notification?.id)) return;
     const id = detail.notification.data?.sessionId;
     if (typeof id !== 'string') return;
     const action = type === EventType.PRESS ? 'open' : type === EventType.ACTION_PRESS ? detail.pressAction?.id : undefined;
