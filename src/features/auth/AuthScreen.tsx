@@ -1,10 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft } from 'lucide-react-native';
 import React, { useCallback, useRef } from 'react';
 import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SystemBars } from '@/src/components/ui/SystemBars';
 import { radii, spacing } from '@/src/styles/tokens';
 import { colors } from '@/src/theme/colors';
 import { AuthForm, type AuthFormHandle } from './AuthForm';
@@ -40,7 +40,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <StatusBar style="light" />
+      <SystemBars style="light" />
       <View style={styles.header}>
         <Pressable
           testID="auth-back"

@@ -1,11 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { ArrowRight } from 'lucide-react-native';
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SystemBars } from '@/src/components/ui/SystemBars';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { colors } from '@/src/theme/colors';
 import { AuthBrand } from './components/AuthBrand';
@@ -21,7 +21,7 @@ export function AuthLanding() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <SystemBars style="light" />
       <ScrollView
         testID="auth-landing"
         contentContainerStyle={styles.scroll}
