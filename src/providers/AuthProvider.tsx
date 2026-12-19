@@ -114,40 +114,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const durableValue = await AsyncStorage.getItem(durableKey).catch(() => null);
     const durableComplete = durableValue === 'true';
 
-    // 2. Check TTL cache (fast, in-memory + AsyncStorage)
-    const cacheKey = cacheKeys.onboardingStatus(currentUser.id);
-    const cached = await cacheGet<{ complete: boolean }>(cacheKey);
-
-    if (cached !== null) {
-      setOnboardingComplete(cached.complete);
-      // Background refresh
-      getOnboardingStatus()
-        .then((status) => {
-          setOnboardingComplete(status.onboarding_complete);
-          cacheSet(cacheKey, { complete: status.onboarding_complete }, cacheTTL.MEDIUM);
-          if (status.onboarding_complete) {
-            AsyncStorage.setItem(durableKey, 'true').catch(() => undefined);
-          }
-        })
-        .catch(() => undefined);
-      return cached.complete;
-    }
-
-    // 3. Try the API
-    try {
+    const key = cacheKeys.onboardingStatus(currentUser.id);
+    const fetchStatus = async () => {
       const status = await getOnboardingStatus();
       setOnboardingComplete(status.onboarding_complete);
-      await cacheSet(cacheKey, { complete: status.onboarding_complete }, cacheTTL.MEDIUM);
+      await cacheSet(key, { complete: status.onboarding_complete }, cacheTTL.MEDIUM);
       if (status.onboarding_complete) {
         await AsyncStorage.setItem(durableKey, 'true').catch(() => undefined);
       }
       return status.onboarding_complete;
-    } catch {
-      // 4. API failed (offline / server down) — trust the durable flag.
-      //    Only truly new users (no durable flag) will see onboarding.
-      setOnboardingComplete(durableComplete);
-      return durableComplete;
+    };
+
+    // Finished on this phone before: open the app now and check in the background.
+    // Waiting kept the splash up for as long as the server took to wake.
+    if (durableComplete) {
+      setOnboardingComplete(true);
+      fetchStatus().catch(() => undefined);
+      return true;
     }
+
+    // 2. Check TTL cache (fast, in-memory + AsyncStorage)
+    const cached = await cacheGet<{ complete: boolean }>(key);
+
+    if (cached !== null) {
+      setOnboardingComplete(cached.complete);
+      fetchStatus().catch(() => undefined);
+      return cached.complete;
+    }
+
+    // 3. Ask the server. If it's slow or down, go to onboarding: that screen waits
+    //    for it, retries, and sends an already-onboarded user home.
+    const status = await withDeadline(fetchStatus().catch(() => false), AUTH_DEADLINE_MS);
+    if (status === true) return true;
+    setOnboardingComplete(false);
+    return false;
   };
 
   const applyProfile = (profile: UserProfile) => {
@@ -375,7 +375,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const currentUser = workingSession.user;
-        const gate = await ensureSessionRegistered(workingSession.access_token);
+        // Don't hold the splash for a sleeping server: past the deadline the app
+        // opens and requests wait for this same registration (fetchWithAuth).
+        const gate = await withDeadline(ensureSessionRegistered(workingSession.access_token), AUTH_DEADLINE_MS);
         if (gate === 'invite_required' || gate === 'invite_expired') {
           routeToGate(gate, currentUser);
           return;
@@ -522,7 +524,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) { catalogSyncedRef.current = false; return; }
     if (!isOnline || !onboardingComplete || catalogSyncedRef.current) return;
     catalogSyncedRef.current = true;
-    syncCatalog().catch(() => undefined);
+    // Already synced today: ~10 requests saved on every launch. The Exercises tab
+    // still refreshes it when opened.
+    cacheGet(cacheKeys.exerciseCatalog)
+      .then((saved) => (saved ? null : syncCatalog()))
+      .catch(() => undefined);
   }, [isOnline, user, onboardingComplete]);
 
   const signOut = async () => {

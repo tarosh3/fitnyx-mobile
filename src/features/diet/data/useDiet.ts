@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getDietPlan, type DietPlan } from '@/src/lib/api';
 import { fetchDietLogs, fetchDietSummary, type CreateDietLogInput, type DietLog, type DietSummary } from '@/src/lib/api/diet';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 import { mergeDayLogs, pendingDietChanges, pendingLog, removeMealLog, saveMealLog } from './dietLogs';
@@ -23,13 +24,15 @@ export function useDietPlan(userId: string | undefined) {
       setPlan(result?.id ? result : null);
       setState(result?.id ? 'ready' : 'none');
     } catch (error) {
-      // Never offer "create a plan" to someone who may already have one.
-      setState(isOffline(error) ? 'offline' : 'none');
+      // Never offer "create a plan" to someone who may already have one: only a
+      // 404 says there is none (a 429 or 5xx used to as well).
+      setState((error as { status?: number })?.status === 404 ? 'none' : 'offline');
     }
   }, [userId]);
 
   // On focus: a plan made on the setup screen is read back from the device cache.
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useServerBack(load, state === 'offline');
 
   const replace = useCallback((next: DietPlan) => { setPlan(next); setState('ready'); }, []);
   return { plan, state, reload: load, replace } as const;
@@ -40,6 +43,7 @@ export function useDietDay(userId: string | undefined, date: string) {
   const [logs, setLogs] = useState<DietLog[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [failed, setFailed] = useState(false);
   const request = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -59,8 +63,10 @@ export function useDietDay(userId: string | undefined, date: string) {
       if (id !== request.current) return;
       setLogs(mergeDayLogs(res.logs, pending, date));
       setOffline(false);
+      setFailed(false);
     } catch (error) {
       if (id !== request.current) return;
+      setFailed(true);
       if (isOffline(error)) {
         setOffline(true);
         if (!cached) setLogs(mergeDayLogs([], await pendingDietChanges(), date));
@@ -73,6 +79,7 @@ export function useDietDay(userId: string | undefined, date: string) {
   useEffect(() => { setLoaded(false); setLogs([]); }, [date]);
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   useEffect(() => onOfflineSync(() => { refresh(); }), [refresh]);
+  useServerBack(refresh, failed);
 
   const add = useCallback(async (input: CreateDietLogInput) => {
     setLogs((prev) => [...prev, pendingLog(input)]);
@@ -107,6 +114,7 @@ export function useDietDay(userId: string | undefined, date: string) {
 export function useDietSummary(userId: string | undefined, from: string, to: string) {
   const [summary, setSummary] = useState<DietSummary | null>(null);
   const [offline, setOffline] = useState(false);
+  const [failed, setFailed] = useState(false);
   const request = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -122,13 +130,17 @@ export function useDietSummary(userId: string | undefined, from: string, to: str
       if (id !== request.current) return;
       setSummary(res);
       setOffline(false);
+      setFailed(false);
     } catch (error) {
-      if (id === request.current && isOffline(error)) setOffline(true);
+      if (id !== request.current) return;
+      setFailed(true);
+      if (isOffline(error)) setOffline(true);
     }
   }, [userId, from, to]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   useEffect(() => onOfflineSync(() => { refresh(); }), [refresh]);
+  useServerBack(refresh, failed);
 
   return { summary, offline, refresh } as const;
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDefaultWorkoutPlans, type WorkoutPlanWithDays } from '@/src/lib/api/workoutPlans';
 import { listRoutines, type Routine } from '@/src/lib/api/routines';
 import { getSessionsHistory, type HistorySession } from '@/src/lib/api/workoutSessions';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { cacheDayExercises } from '@/src/lib/db';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -17,10 +18,27 @@ interface Resource<T> {
   setData: (next: T) => void;
 }
 
+// Several cards on one screen can read the same resource (Home asks for /plan,
+// /goals and /programs/active more than once): fetches that start together on
+// focus share one request. refresh() always asks again, so a change is never
+// answered by a request that left before it.
+const SHARE_MS = 500;
+const focusFetches = new Map<string, { at: number; promise: Promise<unknown> }>();
+function sharedFetch<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const running = focusFetches.get(key);
+  if (running && Date.now() - running.at < SHARE_MS) return running.promise as Promise<T>;
+  const entry = { at: Date.now(), promise: fetcher() as Promise<unknown> };
+  focusFetches.set(key, entry);
+  const done = () => { if (focusFetches.get(key) === entry) focusFetches.delete(key); };
+  entry.promise.then(done, done);
+  return entry.promise as Promise<T>;
+}
+
 /**
  * Cached data for a Workouts screen: shows the last saved copy at once (also
  * offline — cache TTL is freshness, not lifetime), then refetches and saves.
- * Refetches whenever the screen comes back into focus.
+ * Refetches whenever the screen comes back into focus, and after a failed load
+ * once the server answers again.
  */
 export function useCachedResource<T>(key: string | null, fetcher: () => Promise<T>, ttl: number): Resource<T> {
   const [data, setDataState] = useState<T | null>(null);
@@ -40,10 +58,10 @@ export function useCachedResource<T>(key: string | null, fetcher: () => Promise<
     };
   }, [key]);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (share: boolean) => {
     if (!key) return;
     try {
-      const fresh = await fetcherRef.current();
+      const fresh = await (share ? sharedFetch(key, fetcherRef.current) : fetcherRef.current());
       setDataState(fresh);
       setFailed(false);
       cacheSet(key, fresh, ttl).catch(() => undefined);
@@ -54,12 +72,14 @@ export function useCachedResource<T>(key: string | null, fetcher: () => Promise<
       setLoading(false);
     }
   }, [key, ttl]);
+  const refresh = useCallback(() => load(false), [load]);
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      load(true);
+    }, [load]),
   );
+  useServerBack(refresh, failed);
 
   const setData = useCallback(
     (next: T) => {

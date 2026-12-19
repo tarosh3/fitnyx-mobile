@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { useReturnRefresh } from '@/src/hooks/useReturnRefresh';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import {
   clearReadNotifications, deleteNotification, getNotifications, markNotificationsRead, setNotificationRead, type NotificationList,
 } from '@/src/lib/api/notifications';
@@ -85,6 +86,7 @@ export function useNotifications() {
   }, [key, refetch]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
   useReturnRefresh(refresh);
+  useServerBack(refresh, query.isError);
 
   const { mutate } = useMutation({
     mutationKey: queryKey, scope: { id: key ?? 'notifications' }, mutationFn: send, networkMode: 'always', retry: false,

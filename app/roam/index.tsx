@@ -1,4 +1,5 @@
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
+import { LoadError } from '@/src/components/ui/LoadError';
 import { IllustratedEmpty } from '@/src/components/art/Illustration';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, Flame } from 'lucide-react-native';
@@ -44,7 +45,7 @@ export default function RoamScreen() {
   // from Home's goals, cardio or the Arena it sits on top of that screen.
   const [pushed] = useState(() => router.canGoBack());
   const { user } = useAuth();
-  const { data, pending, loading, error, offline } = useRoamActivities(user?.id);
+  const { data, pending, loading, error, refresh: reloadRoams } = useRoamActivities(user?.id);
   const recording = useRoamRecording();
   const [type, setType] = useState<ActivityType>('stride');
   const [starting, setStarting] = useState(false);
@@ -179,7 +180,7 @@ export default function RoamScreen() {
       <Text style={[styles.heading, { color: palette.mutedText }]}>YOUR ROAMS</Text>
       {loading && !data ? <BrandLoader color={palette.primary} /> : null}
       {error ? (
-        <Text style={[styles.hint, { color: offline ? palette.mutedText : palette.destructive }]}>{error}</Text>
+        <LoadError testID="roam-load-error" message={error} onRetry={reloadRoams} />
       ) : null}
       {data && data.data.length === 0 && pending.length === 0 ? (
         <IllustratedEmpty art="roam" title="Your next path starts here" detail="No Roams yet — your first one will show up here." />

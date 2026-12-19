@@ -1,7 +1,9 @@
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
+import { Button } from '@/src/components/ui/Button';
+import { SlowStartNote } from '@/src/components/ui/SlowStartNote';
 import { OnboardingProgress } from './OnboardingProgress';
 import { OnboardingArtContext } from './StepArtwork';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, LogOut } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -16,7 +18,10 @@ import {
 } from '@/src/lib/api/onboarding';
 import { supabase } from '@/src/lib/supabase';
 import { useAuth } from '@/src/providers/AuthProvider';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
+import { isAuthError } from '@/src/lib/api';
+import { onboardingErrorMessage } from '@/src/features/onboarding/errorMessage';
 
 import { WelcomeStep } from '@/src/features/onboarding/steps/WelcomeStep';
 import { UsernameStep } from '@/src/features/onboarding/steps/UsernameStep';
@@ -67,22 +72,33 @@ export function OnboardingFlow() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [stepKey, setStepKey] = useState(0);
+  // Couldn't load what was already answered. Showing the first step instead sent
+  // people back to the start, as if their answers were lost (2026-12-19).
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const data = await getOnboarding();
-        setOnboardingData(data);
-        setCurrentStep(resumeStepIndex(data.current_step, STEP_NUMBERS));
-      } catch (error) {
-        console.error('Failed to load onboarding', error);
-      } finally {
-        setLoading(false);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const data = await getOnboarding();
+      if (data.onboarding_complete) {
+        // Already done on another phone, or before a reinstall: straight to Home.
+        markOnboardingComplete();
+        router.replace('/');
+        return;
       }
-    };
+      setOnboardingData(data);
+      setCurrentStep(resumeStepIndex(data.current_step, STEP_NUMBERS));
+      setLoading(false);
+    } catch (error) {
+      if (!isAuthError(error)) console.warn('Failed to load onboarding', error);
+      setLoadFailed(true);
+      setLoading(false);
+    }
+  }, []); // once per mount; router and markOnboardingComplete are read when it runs
 
-    loadData();
-  }, []);
+  useEffect(() => { loadData(); }, [loadData]);
+  useServerBack(loadData, loadFailed);
 
   const handleNext = async (stepData?: Record<string, unknown>) => {
     if (currentStep === 0) {
@@ -109,7 +125,8 @@ export function OnboardingFlow() {
             .catch(() => undefined);
         }
       } catch (error) {
-        console.error('Failed to save onboarding step', error);
+        console.warn('Failed to save onboarding step', error);
+        if (!isAuthError(error)) toast(onboardingErrorMessage(error), 'error');
         setSaving(false);
         return;
       }
@@ -124,7 +141,8 @@ export function OnboardingFlow() {
         // Show what the answers turned into before Home.
         router.replace('/plan?welcome=1');
       } catch (error) {
-        console.error('Failed to complete onboarding', error);
+        console.warn('Failed to complete onboarding', error);
+        if (!isAuthError(error)) toast(onboardingErrorMessage(error), 'error');
       } finally {
         setSaving(false);
       }
@@ -157,6 +175,22 @@ export function OnboardingFlow() {
     return (
       <View style={[styles.loading, { backgroundColor: palette.background }]}>
         <BrandLoader color={palette.accent} size="large" />
+        <SlowStartNote />
+      </View>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <View style={[styles.loading, styles.failed, { backgroundColor: palette.background }]}>
+        <Text style={[styles.failedTitle, { color: palette.text }]}>Can’t reach FitNyx</Text>
+        <Text style={[styles.failedText, { color: palette.mutedText }]}>
+          Your saved answers are safe. We’ll carry on from where you left off as soon as we’re connected.
+        </Text>
+        <Button title="Try again" onPress={loadData} style={styles.failedButton} />
+        <Pressable onPress={handleLogout} accessibilityRole="button" hitSlop={12}>
+          <Text style={[styles.failedText, { color: palette.mutedText }]}>Sign out</Text>
+        </Pressable>
       </View>
     );
   }
@@ -212,6 +246,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+  failed: { gap: 14, padding: 32 },
+  failedTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  failedText: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  failedButton: { alignSelf: 'stretch', marginTop: 8 },
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,

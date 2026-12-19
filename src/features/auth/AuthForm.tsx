@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { SlowStartNote } from '@/src/components/ui/SlowStartNote';
 import { nativeSignIn, type SocialProvider } from '@/src/features/auth/nativeSignIn';
 import { oauthErrorFromParams, oauthErrorMessage } from '@/src/features/auth/oauthError';
 import { exchangeCodeOnce } from '@/src/lib/authCode';
@@ -502,6 +503,7 @@ export const AuthForm = forwardRef<AuthFormHandle, AuthFormProps>(function AuthF
           </>
         )}
       </Pressable>
+      {busy ? <SlowStartNote color={palette.mutedText} /> : null}
 
       {mode !== 'forgot_password' && (
         <View style={styles.socialWrap}>

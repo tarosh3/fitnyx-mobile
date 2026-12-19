@@ -3,6 +3,7 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, ReduceMotion } from 'react-native-reanimated';
 
+import { SlowStartNote } from '@/src/components/ui/SlowStartNote';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 
 interface StepScaffoldProps {
@@ -83,11 +84,12 @@ export function StepScaffold({
           ]}
         >
           {saving ? (
-            <Text style={[styles.buttonText, { color: palette.primaryText }]}>...</Text>
+            <Text style={[styles.buttonText, { color: palette.primaryText }]}>SAVING…</Text>
           ) : (
             <Text style={[styles.buttonText, { color: palette.primaryText }]}>{continueLabel.toUpperCase()}</Text>
           )}
         </Pressable>
+        {saving ? <SlowStartNote /> : null}
       </Animated.View>
     </View>
   );

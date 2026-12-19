@@ -3,8 +3,8 @@ import { secureStorage } from '@/src/lib/secureStorage';
 import { supabase } from '@/src/lib/supabase';
 
 const SESSION_ID_KEY = 'fitnyx-session-id';
-// Covers a Render cold start (~10s) with headroom.
-const REGISTER_TIMEOUT_MS = 20_000;
+// Covers the server waking from sleep (usually 10-25 s, up to about a minute).
+const REGISTER_TIMEOUT_MS = 60_000;
 
 export async function getAuthToken(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
@@ -17,15 +17,36 @@ export async function getAuthToken(): Promise<string> {
   return data.session.access_token;
 }
 
+let registering: Promise<string> | null = null;
+// Bumped on sign-out: a registration still in flight then must not bring the
+// signed-out user's session back.
+let registrationEra = 0;
+
+/** The registration in progress, if any (fetchWithAuth waits for it). */
+export const pendingRegistration = (): Promise<string> | null => registering;
+
 /**
  * Register a device session with the backend.
  * This revokes all previous sessions (enforcing single-device login).
  * Returns the session_id which must be sent as X-Session-ID on all requests.
  *
+ * One at a time: each registration revokes the one before it, so parallel calls
+ * (every request that hits an expired session asks for one) made the app's own
+ * session look "revoked by another device" and signed the user out.
+ *
  * When called during early init, pass the already-retrieved accessToken to
  * avoid a second supabase.auth.getSession() call that may race and fail.
  */
-export async function registerSession(accessToken?: string): Promise<string> {
+export function registerSession(accessToken?: string): Promise<string> {
+  if (registering) return registering;
+  const run = doRegister(registrationEra, accessToken).finally(() => {
+    if (registering === run) registering = null;
+  });
+  registering = run;
+  return run;
+}
+
+async function doRegister(era: number, accessToken?: string): Promise<string> {
   let token = accessToken;
   if (!token) {
     token = await getAuthToken();
@@ -71,12 +92,15 @@ export async function registerSession(accessToken?: string): Promise<string> {
     ) {
       throw new InviteGateError(result?.error || 'Invite required', result.code);
     }
-    throw new Error(result?.error || `API call failed: ${response.statusText}`);
+    const refused = new Error(result?.error || `API call failed: ${response.statusText}`) as Error & { status?: number };
+    refused.status = response.status;
+    throw refused;
   }
   const sessionId = result?.session_id;
   if (!sessionId) {
     throw new Error('Session registration returned no session_id');
   }
+  if (era !== registrationEra) throw new Error('Signed out while signing in');
   await secureStorage.setItem(SESSION_ID_KEY, sessionId);
   _invalidateBackendSessionIdCache(sessionId);
   // A live session is back — clear the global auth-invalidation latch so
@@ -92,6 +116,8 @@ export async function getSessionId(): Promise<string | null> {
 
 /** Clear the stored session ID on logout. */
 export async function clearSessionId(): Promise<void> {
+  registrationEra += 1;
+  registering = null;
   await secureStorage.removeItem(SESSION_ID_KEY);
   _invalidateBackendSessionIdCache(null);
 }

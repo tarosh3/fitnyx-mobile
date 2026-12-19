@@ -12,6 +12,7 @@ const mockDismissTo = jest.fn();
 const mockPush = jest.fn();
 const callbackUrl = 'fitnyxmobile://auth/callback';
 
+jest.mock('@/src/hooks/useThemeColors', () => ({ useThemeColors: () => require('@/src/theme/colors').colors.dark }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: mockDismissTo, push: mockPush }),
 }));

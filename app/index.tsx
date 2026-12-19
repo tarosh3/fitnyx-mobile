@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
+import { SlowStartNote } from '@/src/components/ui/SlowStartNote';
 import { Screen } from '@/src/components/ui/Screen';
 import { AuthLanding } from '@/src/features/auth/AuthLanding';
 import { HomeScreen } from '@/src/features/dashboard/HomeScreen';
@@ -19,6 +20,7 @@ export default function HomeRoute() {
       <Screen scroll={false} contentContainerStyle={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         {/* Same loader as onboarding, so the hand-off there doesn't swap spinners. */}
         <BrandLoader size="large" color={palette.accent} />
+        <SlowStartNote />
       </Screen>
     );
   }

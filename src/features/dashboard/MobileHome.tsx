@@ -155,7 +155,7 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
         <Entrance delay={30}><FiloCard insight={insight || FALLBACK_INSIGHT} onAsk={openCenteredChat} /></Entrance>
         <Entrance delay={40}><HomeNutritionCard /></Entrance>
         {/* Seasonal (December to mid-January); renders nothing otherwise, so no Entrance wrapper. */}
-        <RecapHomeCard />
+        <RecapHomeCard hasActivity={metrics.xp > 0 || metrics.sessions.length > 0} />
         {metrics.activeSession ? null : <Entrance delay={60}>{workoutSection}</Entrance>}
         {metrics.activeSession ? null : <Entrance delay={65}><TodayPickCard testID="home-today-pick" /></Entrance>}
         {/* Not in Entrance: it renders nothing without a program, and an empty wrapper keeps a gap. */}

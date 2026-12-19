@@ -63,6 +63,8 @@ No eslint/prettier configured yet.
 
 **API (`src/lib/api.ts` + `src/lib/api/`):**
 All authenticated calls via `fetchWithAuth()` — attaches Supabase JWT automatically.
+- **One session registration at a time** (`registerSession` in `api/auth.ts` is single-flight; 2026-12-19). Each registration revokes the previous session, and every request that hits an expired session asks for one: parallel registrations made the app read its own session as "revoked by another device", which signed out 6 of 8 launches with an expired session and wiped unsynced sets. A `SESSION_REVOKED` for an id we've since replaced is not a sign-out, and a failed renewal signs out only on a 401 from the server, never on a timeout or 5xx.
+- **Server away (`src/lib/serverStatus.ts`):** a request with no answer (timeout, 502-504) starts asking `/health` until it answers; then data that failed reloads by itself. A new data hook calls `useServerBack(refresh, failed)` (`useCachedResource` and React Query already do); a section that couldn't load shows `LoadError`, never an empty state. The free server takes 10-60 s to wake, longer than a request's 10 s. `/onboarding` and `/username` wait 60 s because nothing is saved to fall back on.
 Domain modules: `auth`, `dashboard`, `exercises`, `onboarding`, `users`, `username`, `workoutPlans`, `workoutSessions`, `agent`, `activities` (Roam).
 
 **Cache (`src/lib/cache/`):**
@@ -440,6 +442,9 @@ _Claude updates this section automatically when corrections are made._
 - **Device-testing offline on the emulator:** `adb shell svc wifi disable; adb shell svc data disable` (and `enable` to restore). The dev client loads Metro from 10.0.2.2, which goes away too — for an offline cold start run `adb reverse tcp:8081 tcp:8081` and open `exp+fitnyx-mobile://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`. If `uiautomator dump` exits 137 / "Killed", a Maestro driver holds UiAutomation: `adb shell am force-stop dev.mobile.maestro`. Delete `/sdcard/w.xml` before each dump, or a failed dump silently re-reads the previous screen.
 
 ### Auth / onboarding (2026-10-13)
+
+- **A vertical scroll inside another vertical scroll needs `nestedScrollEnabled` on the inner one, and onboarding must be checked on a 360 × 800 dp phone** (`adb shell wm size 1080x2400; adb shell wm density 480`). `StepScaffold` scrolls only when the step doesn't fit, so the date-of-birth wheels worked on 393/411 dp phones and were completely frozen at 360 dp, the most common budget size (reported 2026-12-19).
+- **An onboarding step that fails to save or load must say so.** Errors went only to `console.error`, so Continue looked dead, and a failed load showed the first step again as if the answers were lost.
 
 - **Root-level code must not call `fetchWithAuth` while signed out.** A call with no session latches `invalidateAuth('expired')` and redirects. `SyncManager`'s video prefetch did this, so a new user on Wi-Fi went from Welcome to "Your session expired" seconds after first launch (found 2026-11-06, there since 2026-10-27). Test a clean install: `adb shell pm clear com.fitnyx.app`, then wait a full minute on Welcome. The signed-in simulator never shows it.
 
