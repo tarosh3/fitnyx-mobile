@@ -15,10 +15,11 @@ import { recapYear, type Recap } from '../model';
  * `year_recap`). Reads only the saved recap for its line; the year's data
  * is fetched when the recap opens, never on Home.
  */
-export function RecapHomeCard() {
+export function RecapHomeCard({ hasActivity }: { hasActivity: boolean }) {
   const on = useFeatureFlag('year_recap', true);
   const year = recapYear(new Date());
-  if (!on || year == null) return null;
+  // A brand-new user has no year to look back on.
+  if (!on || year == null || !hasActivity) return null;
   return <Card year={year} />;
 }
 

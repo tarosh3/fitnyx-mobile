@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { computeStats } from '@/src/features/roam/geo';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import { isAuthError } from '@/src/lib/api';
 import {
   listActivities,
@@ -11,6 +12,7 @@ import {
 } from '@/src/lib/api/activities';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { getOfflineQueue } from '@/src/lib/cache/indexeddb';
+import { isDefinitelyOffline } from '@/src/lib/network';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 
 /**
@@ -57,6 +59,7 @@ export function useRoamActivities(userId: string | undefined) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!userId) {
@@ -75,18 +78,20 @@ export function useRoamActivities(userId: string | undefined) {
       setData(fresh);
       setError(null);
       setOffline(false);
+      setFailed(false);
       await cacheSet(key, fresh, cacheTTL.LONG);
     } catch (e) {
       if (isAuthError(e)) return;
+      setFailed(true);
       // Offline with a cached list on screen: nothing to report.
-      const noNetwork = !(e as { status?: number })?.status;
+      const noNetwork = !(e as { status?: number })?.status && (await isDefinitelyOffline());
       setOffline(noNetwork);
       setError(
         cached
           ? null
           : noNetwork
             ? "You're offline. Your past Roams will load when you reconnect."
-            : 'Could not load your Roams.',
+            : 'Couldn’t reach the server. Your Roams will load as soon as it answers.',
       );
     } finally {
       setLoading(false);
@@ -101,6 +106,7 @@ export function useRoamActivities(userId: string | undefined) {
 
   // A Roam saved offline just uploaded: swap its pending row for the real one.
   useEffect(() => onOfflineSync(() => refresh()), [refresh]);
+  useServerBack(refresh, failed);
 
   return { data, pending, loading, error, offline, refresh };
 }

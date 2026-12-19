@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getComments, getFeed, getMutes, getPost, getUserPosts, type FeedFilter, type Post, type PostAuthor, type PostComment, type PostPage } from '@/src/lib/api/posts';
 import { useReturnRefresh } from '@/src/hooks/useReturnRefresh';
+import { useServerBack } from '@/src/hooks/useServerBack';
 import { cacheGetStale, cacheKeys, cacheSet } from '@/src/lib/cache';
 import { onOfflineSync } from '@/src/lib/offline/syncEngine';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -161,6 +162,7 @@ function usePostList(userId: string | undefined, key: string | null, fetchPage: 
   }, [refresh]);
   useFocusEffect(refreshIfOld);
   useReturnRefresh(refresh);
+  useServerBack(refresh, failed);
 
   useEffect(() => onOfflineSync(() => {
     refresh();
@@ -306,6 +308,8 @@ export function usePost(id: string) {
     refresh();
   }, [refresh]));
 
+  useServerBack(refresh, failed);
+
   usePostEvents((e) => {
     if (e.id === id && e.patch) setPost((prev) => (prev ? { ...prev, ...e.patch } : prev));
   });
@@ -370,6 +374,8 @@ export function useComments(postId: string, me: PostAuthor | null) {
   useEffect(() => onOfflineSync(() => {
     refresh();
   }), [refresh]);
+
+  useServerBack(refresh, failed);
 
   return { comments, setComments, failed, refresh };
 }

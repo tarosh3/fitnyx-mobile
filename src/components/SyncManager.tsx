@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
 import { getOfflineQueue, onOfflineQueueAdd } from '@/src/lib/cache/indexeddb';
 import { onOfflineSync, processOfflineQueue } from '@/src/lib/offline/syncEngine';
+import { onServerBack } from '@/src/lib/serverStatus';
 import { prefetchWorkoutMedia } from '@/src/lib/offline/mediaPrefetch';
 import { useAuth } from '@/src/providers/AuthProvider';
 
@@ -66,8 +67,14 @@ export function SyncManager() {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') sync();
     });
+    // The server answers again: don't sit out the rest of the backoff.
+    const offBack = onServerBack(() => {
+      attempt.current = 0;
+      sync();
+    });
     return () => {
       offAdd();
+      offBack();
       appState.remove();
       if (retryTimer.current) {
         clearTimeout(retryTimer.current);
@@ -77,6 +84,11 @@ export function SyncManager() {
   }, [isOnline]);
 
   useEffect(() => onOfflineSync(() => queryClient.invalidateQueries()), [queryClient]);
+
+  // Screens that couldn't load while the server was away fill in by themselves.
+  useEffect(() => onServerBack(() => {
+    queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' });
+  }), [queryClient]);
 
   // When online, warm the offline video cache for saved routines (Wi-Fi only,
   // respects the Downloads setting, single-flight and capped internally).

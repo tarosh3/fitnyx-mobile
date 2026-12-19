@@ -5,6 +5,7 @@ import { isDefinitelyOffline } from '@/src/lib/network';
 import { getStoredSession, supabase } from '@/src/lib/supabase';
 import { idbGet, idbGetStale, idbSet } from '@/src/lib/cache/indexeddb';
 import { getApiBaseUrl } from '@/src/lib/config/backend';
+import { reportServerDown } from '@/src/lib/serverStatus';
 import { secureStorage } from '@/src/lib/secureStorage';
 
 export const API_BASE_URL = getApiBaseUrl();
@@ -16,6 +17,10 @@ const SESSION_ID_KEY = 'fitnyx-session-id';
 // '/diet/photo': a vision model reads the photo (the backend gives it 40 s).
 const LONG_TIMEOUT_ENDPOINTS = ['/agent/', '/diet/generate', '/activities', '/diet/photo'];
 const DEFAULT_TIMEOUT_MS = 10_000;
+// Onboarding has nothing saved on the phone to fall back to, so it waits for a
+// sleeping server to wake up instead of failing after 10 s.
+const PATIENT_ENDPOINTS = ['/onboarding', '/username'];
+const PATIENT_TIMEOUT_MS = 60_000;
 // Must sit ABOVE the backend's NVIDIA client timeout (180s) — otherwise the app
 // aborts mid-generation and cancels the backend's request context (a large diet
 // plan can take ~90-150s to generate), surfacing a spurious failure.
@@ -224,6 +229,75 @@ async function getBackendSessionId(): Promise<string | null> {
   }
 }
 
+// The gateway in front of a server that is down or still starting.
+const GATEWAY_DOWN = [502, 503, 504];
+
+/** One request with a deadline covering the whole answer, body included. */
+async function send(endpoint: string, options: RequestInit, headers: Record<string, string>) {
+  const long = LONG_TIMEOUT_ENDPOINTS.some((p) => endpoint.startsWith(p));
+  const patient = PATIENT_ENDPOINTS.some((p) => endpoint.startsWith(p));
+  const timeoutMs = long ? LONG_TIMEOUT_MS : patient ? PATIENT_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers, signal: controller.signal });
+    const text = await response.text();
+    if (GATEWAY_DOWN.includes(response.status)) reportServerDown();
+    return { response, text };
+  } catch (error) {
+    if (!long) reportServerDown(); // a long request can time out on a healthy server
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const parseJson = (text: string): any => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+// Lazy require (not import()): avoids the static circular import with api/auth.ts
+// and, unlike native dynamic import, runs under jest without --experimental-vm-modules.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const authApi = () => require('@/src/lib/api/auth') as typeof import('@/src/lib/api/auth');
+
+/**
+ * A live session id to use instead of `stale`: the one another request already got,
+ * else a new registration (shared by every request that needs one). Null when the
+ * session can't be renewed; auth is then invalidated. A server or network failure
+ * throws NetworkUnavailableError and keeps the user signed in.
+ */
+async function renewSession(stale: string | null): Promise<string | null> {
+  const current = await getBackendSessionId();
+  if (current && current !== stale) return current;
+  // Asked again rather than passed in: the user may have signed out meanwhile.
+  const accessToken = await getAccessToken();
+  if (!accessToken) return null;
+  try {
+    return await authApi().registerSession(accessToken);
+  } catch (error) {
+    // The gate refused a new session: without this latch every poller
+    // (WorkoutProvider etc.) would loop re-register → 403 forever.
+    if (isInviteGateError(error)) {
+      const reason: AuthFailureReason = error.code === 'INVITE_EXPIRED' ? 'invite_expired' : 'invite_required';
+      invalidateAuth(reason);
+      throw new AuthError(error.message, error.code, reason);
+    }
+    // Only the server refusing this account ends the session. Until 2026-12-19 a
+    // timeout did too, which signed users out (and wiped unsynced workouts) when
+    // the server was slow.
+    if ((error as { status?: number })?.status === 401) {
+      invalidateAuth('expired');
+      return null;
+    }
+    throw new NetworkUnavailableError();
+  }
+}
+
 export async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
   // Auth already known-dead — fail fast and quiet, no network, no per-caller log.
   if (authInvalidated) {
@@ -242,158 +316,70 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {})
     ...(options.headers as Record<string, string>),
   };
 
+  // A session is being registered right now: its id is about to replace ours, so
+  // sending the old one would only come back "revoked". A failure is handled below.
+  await authApi().pendingRegistration()?.catch(() => undefined);
+
   // Attach session ID for single-device validation (if registered)
   const sessionId = await getBackendSessionId();
   if (sessionId) {
     headers['X-Session-ID'] = sessionId;
   }
 
-  // Use a longer timeout for AI/diet endpoints that wait on upstream model inference.
-  const isLongRequest = LONG_TIMEOUT_ENDPOINTS.some((p) => endpoint.startsWith(p));
-  const timeoutMs = isLongRequest ? LONG_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+  let { response, text } = await send(endpoint, options, headers);
+  const rejection: string | undefined = response.status === 401 ? parseJson(text)?.code : undefined;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  // "Revoked" for an id we no longer use: this request left before the app
+  // registered its current session. Not another device, so not a sign-out.
+  const current = rejection === 'SESSION_REVOKED' ? await getBackendSessionId() : null;
+  const replaced = rejection === 'SESSION_REVOKED' && !authInvalidated
+    && (!!authApi().pendingRegistration() || (!!current && current !== sessionId));
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
+  // Session revoked = the account logged in on another device. Do NOT
+  // re-register (that revokes the other device and the two ping-pong, each
+  // revoking the other on its next request). Latch, sign out once, and throw a
+  // typed AuthError so every in-flight caller bails quietly.
+  if (rejection === 'SESSION_REVOKED' && !replaced) {
+    invalidateAuth('session_revoked');
+    throw new AuthError(
+      parseJson(text)?.error || 'Session revoked. You may be logged in on another device.',
+      rejection,
+      'session_revoked',
+    );
   }
 
-  const text = await response.text();
+  // Session missing (never registered), expired (the user's own 7-day window
+  // lapsed) or replaced — silently get the current one before giving up.
+  if (rejection === 'SESSION_MISSING' || rejection === 'SESSION_EXPIRED' || replaced) {
+    // If auth is already invalidated (e.g. a revoke just wiped our session id),
+    // do NOT re-register — that would resurrect a revoked device. Fail quiet.
+    if (authInvalidated) {
+      throw new AuthError(parseJson(text)?.error || 'Signed out', rejection!, authFailureReason);
+    }
+    const renewed = await renewSession(sessionId);
+    if (!renewed) {
+      throw new AuthError(parseJson(text)?.error || 'Session expired. Please log in again.', rejection!, 'expired');
+    }
+    // Only auto-retry idempotent methods. Replaying a POST/PUT/PATCH/DELETE can
+    // create duplicate sessions, metrics, threads, etc. — the caller gets a
+    // normal retryable error and decides.
+    const method = (options.method || 'GET').toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      ({ response, text } = await send(endpoint, options, { ...headers, 'X-Session-ID': renewed }));
+    }
+  }
 
   // Safely parse JSON — backend may return plain-text or HTML error pages
-  let body: any = null;
-  if (text) {
-    try {
-      body = JSON.parse(text);
-    } catch {
-      // Non-JSON response (e.g. HTML error page, plain text)
-      if (!response.ok) {
-        const wrapped = new Error(`API call failed: ${response.status} ${response.statusText}`) as Error & {
-          status?: number;
-          data?: any;
-          code?: string;
-        };
-        wrapped.status = response.status;
-        wrapped.data = text;
-        throw wrapped;
-      }
-      // 2xx with non-JSON body — return the raw text
-      return text;
-    }
-  }
+  const body = text ? parseJson(text) : null;
+  if (response.ok) return body === undefined ? text : body;
 
-  if (!response.ok) {
-    const code: string | undefined = body?.code;
-
-    // Session revoked = the account logged in on another device. Do NOT
-    // re-register (that revokes the other device and the two ping-pong, each
-    // revoking the other on its next request). Latch, sign out once, and throw a
-    // typed AuthError so every in-flight caller bails quietly.
-    if (response.status === 401 && code === 'SESSION_REVOKED') {
-      invalidateAuth('session_revoked');
-      throw new AuthError(
-        body?.error || 'Session revoked. You may be logged in on another device.',
-        code,
-        'session_revoked',
-      );
-    }
-
-    // Session missing (never registered) or expired (the user's own 7-day window
-    // lapsed) — try to silently re-register before forcing logout.
-    if (response.status === 401 && (code === 'SESSION_MISSING' || code === 'SESSION_EXPIRED')) {
-      // If auth is already invalidated (e.g. a revoke just wiped our session id),
-      // do NOT re-register — that would resurrect a revoked device. Fail quiet.
-      if (authInvalidated) {
-        throw new AuthError(body?.error || 'Signed out', code, authFailureReason);
-      }
-
-      await secureStorage.removeItem(SESSION_ID_KEY);
-      _invalidateBackendSessionIdCache(null);
-
-      // Only auto-retry idempotent methods. Replaying a POST/PUT/PATCH/DELETE can
-      // create duplicate sessions, metrics, threads, etc. — let the caller decide.
-      const method = (options.method || 'GET').toUpperCase();
-      const isIdempotent = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
-
-      let reRegistered = false;
-      try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession();
-        if (currentSession?.access_token) {
-          // Re-register so subsequent calls (and this one, if idempotent) succeed.
-          // Lazy require (not import()) — avoids the static circular import
-          // with api/auth.ts and, unlike native dynamic import, runs under
-          // jest without --experimental-vm-modules.
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
-          const { registerSession } = require('@/src/lib/api/auth') as typeof import('@/src/lib/api/auth');
-          await registerSession(currentSession.access_token);
-          reRegistered = true;
-          const newSessionId = await secureStorage.getItem(SESSION_ID_KEY);
-
-          if (isIdempotent && newSessionId) {
-            const retryController = new AbortController();
-            const retryTimeout = setTimeout(() => retryController.abort(), timeoutMs);
-            try {
-              const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
-                ...options,
-                headers: { ...headers, 'X-Session-ID': newSessionId },
-                signal: retryController.signal,
-              });
-              const retryText = await retryResponse.text();
-              if (retryResponse.ok) {
-                if (!retryText) return null;
-                try {
-                  return JSON.parse(retryText);
-                } catch {
-                  return retryText;
-                }
-              }
-            } finally {
-              clearTimeout(retryTimeout);
-            }
-          }
-        }
-      } catch (reRegisterError) {
-        // The gate refused a new session: without this latch every poller
-        // (WorkoutProvider etc.) would loop re-register → 403 forever.
-        if (isInviteGateError(reRegisterError)) {
-          const reason: AuthFailureReason =
-            reRegisterError.code === 'INVITE_EXPIRED' ? 'invite_expired' : 'invite_required';
-          invalidateAuth(reason);
-          throw new AuthError(reRegisterError.message, reRegisterError.code, reason);
-        }
-        reRegistered = false;
-      }
-
-      if (!reRegistered) {
-        // Couldn't recover the session at all — the user is genuinely signed out.
-        invalidateAuth('expired');
-        throw new AuthError(body?.error || 'Session expired. Please log in again.', code, 'expired');
-      }
-      // Re-registered, but this was a non-idempotent call we didn't replay (or an
-      // idempotent retry that still failed). The user is still logged in — fall
-      // through to a normal retryable error so the caller can decide to retry.
-    }
-
-    const wrapped = new Error(body?.error || `API call failed: ${response.statusText}`) as Error & {
-      status?: number;
-      data?: any;
-      code?: string;
-    };
-    wrapped.status = response.status;
-    wrapped.data = body;
-    wrapped.code = code;
-    throw wrapped;
-  }
-
-  return body;
+  const wrapped = new Error(
+    body?.error || `API call failed: ${body === undefined ? `${response.status} ` : ''}${response.statusText}`,
+  ) as Error & { status?: number; data?: any; code?: string };
+  wrapped.status = response.status;
+  wrapped.data = body === undefined ? text : body;
+  if (body?.code) wrapped.code = body.code;
+  throw wrapped;
 }
 
 export interface SaveMetricInput {

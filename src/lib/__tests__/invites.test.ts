@@ -154,7 +154,7 @@ describe('registerSession timeout', () => {
 
     const pending = registerSession('some-token');
     const assertion = expect(pending).rejects.toThrow('Aborted');
-    jest.advanceTimersByTime(20_000);
+    jest.advanceTimersByTime(60_000);
     await assertion;
   });
 });

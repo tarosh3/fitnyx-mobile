@@ -1,5 +1,6 @@
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { ContentSkeleton } from '@/src/components/ui/ContentSkeleton';
+import { LoadError } from '@/src/components/ui/LoadError';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +19,6 @@ import {
   autoGran, bucketize, pctChange, previousRange, rangeTitle, resolveGran, resolveRange, spanDays, sumDays,
   type Gran, type RangeChoice,
 } from './range';
-import { Empty, Muted } from './ui/bits';
 import { CustomRangeSheet } from './ui/CustomRangeSheet';
 import { GranSwitch, RangeChips } from './ui/RangeBar';
 import { BodyView } from './views/BodyView';
@@ -118,12 +118,13 @@ export function ProgressScreen() {
         {/* Offline with nothing cached for this range reads as a connectivity
             state, not "no progress" — don't imply the user has no data. */}
         {daily.failed ? (
-          <Muted>{isOnline ? "Couldn't load your progress. Pull down to try again." : "You're offline. Your progress will show once you're back online."}</Muted>
+          <LoadError testID="progress-load-error" onRetry={refresh}
+            message={isOnline ? 'Couldn’t reach the server. Your progress will load as soon as it answers.' : 'You’re offline. Your progress will show once you’re back online.'} />
         ) : null}
 
         {/* Totals from no data would read as real zeros ("0h 00m"), so wait for the first load. */}
-        {!daily.data && ['overview', 'strength', 'roam'].includes(segment) ? (
-          <>{daily.failed ? <Empty text={isOnline ? 'Nothing to show yet' : 'Offline'} /> : <ContentSkeleton testID="progress-loading" variant="progress" label="Loading your progress" />}</>
+        {!daily.data && !daily.failed && ['overview', 'strength', 'roam'].includes(segment) ? (
+          <ContentSkeleton testID="progress-loading" variant="progress" label="Loading your progress" />
         ) : null}
 
         {daily.data && segment === 'overview' ? (
