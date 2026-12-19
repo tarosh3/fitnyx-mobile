@@ -42,7 +42,6 @@ import {
 import { useFonts } from 'expo-font';
 import { Stack, router as appRouter, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { BlurTargetView } from 'expo-blur';
 import React, { useEffect, useRef } from 'react';
 import { AppState, BackHandler, LogBox, Pressable, Text, View, StyleSheet } from 'react-native';
@@ -59,6 +58,7 @@ LogBox.ignoreLogs([
 
 import { handleHomeBack } from '@/src/features/dashboard/homeTabs';
 import { guardNavigation } from '@/src/lib/navigationGuard';
+import { syncNightMode } from '@/src/lib/nightMode';
 import { rescheduleAll as rescheduleAllReminders } from '@/src/lib/reminders';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -75,6 +75,7 @@ import * as SystemUI from 'expo-system-ui';
 import { AICoachChat } from '@/src/components/ai/AICoachChat';
 import { AppGate } from '@/src/features/appConfig/AppGate';
 import { UsageTracker } from '@/src/features/usage/UsageTracker';
+import { SystemBars } from '@/src/components/ui/SystemBars';
 import { BackendKeepAlive } from '@/src/components/BackendKeepAlive';
 import { ActiveSessionIndicator } from '@/src/components/navigation/ActiveSessionIndicator';
 import { BottomNav } from '@/src/components/navigation/BottomNav';
@@ -126,16 +127,17 @@ const errorStyles = StyleSheet.create({
   buttonText: { color: '#050505', fontSize: 14, fontWeight: '800' },
 });
 
-function DynamicStatusBar() {
+function ThemedSystemBars() {
   const { theme } = useTheme();
 
   useEffect(() => {
     // Sync native window background with theme to prevent transition flashes
     const bgColor = theme === 'dark' ? '#0A0A0A' : '#F7F7F8';
     SystemUI.setBackgroundColorAsync(bgColor);
+    return syncNightMode(theme);
   }, [theme]);
 
-  return <StatusBar style={theme === 'dark' ? 'light' : 'dark'} translucent={true} />;
+  return <SystemBars style={theme === 'dark' ? 'light' : 'dark'} />;
 }
 
 function RootLayout() {
@@ -230,6 +232,8 @@ function RootLayout() {
             <WorkoutProvider>
               <AICoachProvider>
                 <View style={{ flex: 1 }}>
+                  {/* First, so a screen with its own SystemBars (sign-in, recap) wins over it. */}
+                  <ThemedSystemBars />
                   <BlurTargetView ref={navBlurTarget} style={{ flex: 1 }}>
                     <ToastProvider>
                       <ThemedStack />
@@ -246,7 +250,6 @@ function RootLayout() {
 
                   {!showAnimated && (
                     <>
-                      <DynamicStatusBar />
                       <BackendKeepAlive />
                       <SyncManager />
                       <UsageTracker />

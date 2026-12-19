@@ -88,6 +88,12 @@
       "expo-dev-client",
       "./plugins/withNotifeeRepo",
       "./plugins/withQuietAndroidBlur",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
       "./plugins/withNotifIcon",
       "./plugins/withKeepNewIntent",
       "expo-live-activity",

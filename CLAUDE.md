@@ -393,6 +393,10 @@ _Claude updates this section automatically when corrections are made._
 
 - **Maestro `rightOf` alone can select a switch on a different row.** For the currently unlabeled Settings switches, use the switch bounds from a fresh screenshot/hierarchy; `rightOf: Dark Mode` selected Notifications on iOS (2026-10-14). Dismiss its confirmation without changing notification settings. Tap percentages must be integers: `37%`, not `36.6%` (the installed CLI parses them as integers).
 
+### System bars (Android, 3-button navigation)
+
+- **Use `SystemBars` (`src/components/ui/SystemBars.tsx`), never `StatusBar`, to set bar colours.** React Native colours Android's navigation bar from the *phone's* light/dark setting, once at launch, not from the app's theme: a light phone got a white bar under our dark app (reported 2026-12-19). `expo-navigation-bar` with `enforceContrast: false` removes the bar's backdrop, `SystemBars` sets the button colour, and `syncNightMode(theme)` (`src/lib/nightMode.ts`) covers every `Modal`, which opens its own window and re-reads light/dark mode. Don't replace it with a bare `Appearance.setColorScheme(theme)`: made just before the first frame, that call was lost on 7 of 8 cold starts, and repeating the same value does nothing. Check a sheet after a cold start, not after switching the theme, which always works. Gesture navigation shows none of this: test with `adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton` and the phone's theme opposite to the app's (`adb shell cmd uimode night no|yes`).
+
 ### Keyboard (Android, edge-to-edge)
 
 - **Android no longer resizes the window for the keyboard (edge-to-edge), so `KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}` does nothing on Android** — the keyboard covers the bottom of the form (found 2026-10-12: the auth screens' Log in / Create account button). Use `behavior="padding"` on both platforms, and don't pair a scrollable form with `keyboardDismissMode="on-drag"` on Android (scrolling to reach the button closed the keyboard).

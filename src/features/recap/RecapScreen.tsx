@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { Share2, X } from 'lucide-react-native';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SystemBars } from '@/src/components/ui/SystemBars';
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
 import { CARD_SIZE } from '@/src/features/share/cards/parts';
 import { captureCard, shareCardImage } from '@/src/features/share/shareImage';
@@ -58,7 +58,7 @@ export function RecapScreen() {
 
   return (
     <View testID="recap-screen" style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.md }]}>
-      <StatusBar style="light" />
+      <SystemBars style="light" />
       <View style={styles.top}>
         <View style={styles.bars}>
           {slides.map((s, i) => <View key={s.id} style={[styles.bar, { backgroundColor: i <= at ? p.accent : p.faint }]} />)}

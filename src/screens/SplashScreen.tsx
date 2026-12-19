@@ -18,7 +18,6 @@ import {
   Image,
   StyleSheet,
   Dimensions,
-  StatusBar,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -33,6 +32,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 
+import { SystemBars } from '@/src/components/ui/SystemBars';
 import { FitNyxWordmarkLetter } from '@/src/components/brand/FitNyxWordmark';
 import { WORDMARK_WIDTH, WORDMARK_HEIGHT } from '@/src/components/brand/wordmarkGeometry';
 
@@ -231,7 +231,7 @@ export function AnimatedSplash({ onAnimationComplete }: Props) {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={BG} translucent />
+      <SystemBars style="light" />
 
       <Animated.View style={[styles.container, exitStyle]}>
         {/* ── Logo group (square container) ── */}
