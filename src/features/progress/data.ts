@@ -86,5 +86,5 @@ export function useBodyMetrics(userId: string | undefined, enabled = true) {
   const raw = history.data as { data?: unknown } | unknown[] | undefined;
   const list = (Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : []) as BodyMetric[];
   const fitness = useStored<FitnessProfile>(userId && enabled ? cacheKeys.fitnessProfile(userId) : null, getFitnessProfile);
-  return { history: list, loading: history.loading, targetKg: fitness.data?.target_weight_kg ?? null, fitness: fitness.data ?? null };
+  return { history: list, loading: history.loading, failed: history.failed, refetch: history.refetch, targetKg: fitness.data?.target_weight_kg ?? null, fitness: fitness.data ?? null };
 }

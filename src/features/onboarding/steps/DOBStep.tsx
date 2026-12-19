@@ -211,6 +211,7 @@ export function DOBStep({ data, onNext, saving }: OnboardingStepProps) {
       onContinue={handleSubmit}
       saving={saving}
       error={error}
+      hasWheels
     >
       <View style={styles.pickerRow}>
         <View style={[styles.column, { borderColor: palette.border, backgroundColor: palette.card }]}>

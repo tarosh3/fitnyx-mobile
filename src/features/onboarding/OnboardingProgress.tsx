@@ -21,7 +21,7 @@ export function OnboardingProgress({ step }: { step: number }) {
   return (
     <View style={styles.wrap} accessible accessibilityRole="progressbar"
       accessibilityLabel={`Stage ${index + 1} of 3: ${stage.title}. Question ${question} of ${total}`}
-      accessibilityValue={{ min: 1, max: 13, now: step }}>
+      accessibilityValue={{ min: 0, max: 13, now: step }}>
       <View style={styles.labels}>
         <Text style={[styles.label, { color: c.text }]}>{stage.title}</Text>
         <Text style={[styles.label, { color: c.mutedText }]}>Stage {index + 1} / 3</Text>

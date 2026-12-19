@@ -26,3 +26,15 @@ export async function isOnWifi(): Promise<boolean> {
     return false;
   }
 }
+
+/** 502-504: the gateway answered for a server that is down or still starting. */
+export const isGatewayDown = (status?: number) => status === 502 || status === 503 || status === 504;
+
+/**
+ * The server read the request and said no. No status (no network) and a gateway
+ * 502-504 are not a "no": the change is kept on the phone and sent later.
+ */
+export const serverRefused = (error: unknown): boolean => {
+  const status = (error as { status?: number } | null)?.status;
+  return !!status && !isGatewayDown(status);
+};

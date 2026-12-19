@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 
 import { archiveCustomExercise, createCustomExercise, type CustomExerciseInput } from '@/src/lib/api/exercises';
 import { addToOfflineQueue, getOfflineQueue } from '@/src/lib/cache/indexeddb';
+import { serverRefused } from '@/src/lib/network';
 import { cacheExercise } from '@/src/lib/offline/exerciseCache';
 import type { Exercise } from '@/src/types/exercise';
 
@@ -47,7 +48,7 @@ export async function offlineCreateExercise(input: CustomExerciseInput): Promise
       await cacheExercise(created.uuid, created);
       return created;
     } catch (error) {
-      if ((error as { status?: number }).status) throw error;
+      if (serverRefused(error)) throw error;
       // Network error: queue it below.
     }
   }

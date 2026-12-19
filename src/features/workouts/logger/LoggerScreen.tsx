@@ -263,6 +263,7 @@ export function LoggerScreen() {
       router.replace(`/workouts/summary/${sessionId}`);
     } catch {
       leaving.current = false;
+      setFinishOpen(false); // a toast under an open sheet can't be seen
       toast('Couldn’t finish. Try again.', 'error');
     } finally {
       setBusy(false);
@@ -281,6 +282,7 @@ export function LoggerScreen() {
       router.dismissTo('/workouts');
     } catch {
       leaving.current = false;
+      setFinishOpen(false); // a toast under an open sheet can't be seen
       toast('Couldn’t discard. Try again.', 'error');
     } finally {
       setBusy(false);

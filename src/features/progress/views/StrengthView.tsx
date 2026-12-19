@@ -1,4 +1,5 @@
 import { ContentSkeleton } from '@/src/components/ui/ContentSkeleton';
+import { LoadError } from '@/src/components/ui/LoadError';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -16,8 +17,10 @@ const BAND = { low: 10, high: 20 };
 /** 4 → "4", 4.25 → "4.3". */
 const oneDp = (v: number) => String(Math.round(v * 10) / 10);
 
-export function StrengthView({ buckets, totals, change, span, gran, strength, loading }: {
+export function StrengthView({ buckets, totals, change, span, gran, strength, loading, failed, onRetry }: {
   buckets: Bucket[]; totals: Totals; change: number | null; span: number; gran: Gran; strength?: ProgressStrength; loading: boolean;
+  /** Couldn't load and nothing saved: never say "log a workout" then. */
+  failed: boolean; onRetry: () => unknown;
 }) {
   const c = useThemeColors();
   const weeks = Math.max(1, span / 7);
@@ -56,10 +59,12 @@ export function StrengthView({ buckets, totals, change, span, gran, strength, lo
               );
             })}
           </View>
-        ) : loading ? <ContentSkeleton label="Loading muscle activity" /> : <Empty text="Log a workout in this range to see which muscles you trained" style={styles.gapTop} />}
+        ) : loading ? <ContentSkeleton label="Loading muscle activity" />
+          : failed ? <LoadError testID="strength-load-error" message="Couldn’t load your strength numbers. They’ll show once the server answers." onRetry={onRetry} />
+          : <Empty text="Log a workout in this range to see which muscles you trained" style={styles.gapTop} />}
       </Card>
 
-      <Card style={styles.listCard}>
+      {failed ? null : <Card style={styles.listCard}>
         <View style={styles.listHead}><CardTitle title="Top lifts" right="Est. 1-rep max" /></View>
         {strength?.lifts.length ? strength.lifts.map((l) => {
           const pts = l.points.map((p) => p.e1rm_kg);
@@ -79,7 +84,7 @@ export function StrengthView({ buckets, totals, change, span, gran, strength, lo
             </View>
           );
         }) : loading ? <ContentSkeleton variant="list" label="Loading strength records" /> : <Empty text="Weighted sets of 1–12 reps show up here" style={styles.inset} />}
-      </Card>
+      </Card>}
 
       <Card style={[styles.card, styles.trio]}>
         <View style={styles.flex}><BigNumber value={oneDp(perWeek(totals.workouts))} size={24} /><Muted>Workouts / week</Muted></View>
