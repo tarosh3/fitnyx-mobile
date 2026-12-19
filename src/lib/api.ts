@@ -1,7 +1,7 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 import { AUTH_DEADLINE_MS, DEADLINE, withDeadline } from '@/src/lib/deadline';
-import { isDefinitelyOffline } from '@/src/lib/network';
+import { isDefinitelyOffline, isGatewayDown } from '@/src/lib/network';
 import { getStoredSession, supabase } from '@/src/lib/supabase';
 import { idbGet, idbGetStale, idbSet } from '@/src/lib/cache/indexeddb';
 import { getApiBaseUrl } from '@/src/lib/config/backend';
@@ -229,9 +229,6 @@ async function getBackendSessionId(): Promise<string | null> {
   }
 }
 
-// The gateway in front of a server that is down or still starting.
-const GATEWAY_DOWN = [502, 503, 504];
-
 /** One request with a deadline covering the whole answer, body included. */
 async function send(endpoint: string, options: RequestInit, headers: Record<string, string>) {
   const long = LONG_TIMEOUT_ENDPOINTS.some((p) => endpoint.startsWith(p));
@@ -242,7 +239,7 @@ async function send(endpoint: string, options: RequestInit, headers: Record<stri
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers, signal: controller.signal });
     const text = await response.text();
-    if (GATEWAY_DOWN.includes(response.status)) reportServerDown();
+    if (isGatewayDown(response.status)) reportServerDown();
     return { response, text };
   } catch (error) {
     if (!long) reportServerDown(); // a long request can time out on a healthy server

@@ -132,9 +132,11 @@ export function ProgressScreen() {
             summary={summary.data} monthDays={(monthCovered ? daily.data?.days : month.data?.days) ?? []} today={today} insight={dailyInsight}
             onStrength={() => { setSegment('strength'); scroll.current?.scrollTo({ y: 0, animated: true }); }} />
         ) : null}
-        {daily.data && segment === 'strength' ? <StrengthView {...common} change={pctChange(totals.volumeKg, prev.volumeKg)} strength={strength.data} loading={strength.loading} /> : null}
+        {daily.data && segment === 'strength' ? <StrengthView {...common} change={pctChange(totals.volumeKg, prev.volumeKg)} strength={strength.data} loading={strength.loading} failed={strength.failed} onRetry={strength.refetch} /> : null}
         {daily.data && segment === 'roam' ? <RoamView {...common} change={pctChange(totals.distanceM, prev.distanceM)} summary={summary.data} today={today} /> : null}
-        {segment === 'body' && body.loading ? <ContentSkeleton variant="progress" label="Loading body measurements" /> : segment === 'body' ? <BodyView history={body.history} targetKg={body.targetKg} range={range} /> : null}
+        {segment === 'body' && body.loading ? <ContentSkeleton variant="progress" label="Loading body measurements" /> : segment === 'body' && body.failed ? (
+          <LoadError testID="body-load-error" message="Couldn’t load your body stats. They’ll show once the server answers." onRetry={body.refetch} />
+        ) : segment === 'body' ? <BodyView history={body.history} targetKg={body.targetKg} range={range} /> : null}
         {segment === 'fuel' ? <FuelView userId={userId} range={range} buckets={buckets} gran={gran} /> : null}
       </ScrollView>
 

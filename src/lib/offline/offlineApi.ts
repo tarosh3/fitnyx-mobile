@@ -31,6 +31,7 @@ import {
   OfflineSession,
   OfflineExerciseLog,
 } from './offlineStore';
+import { serverRefused } from '@/src/lib/network';
 import { canStartSession, canAddSet } from './offlineLimits';
 import { isExerciseQueued } from './customExercises';
 
@@ -61,7 +62,7 @@ export async function offlineStartSession(input: StartSessionInput): Promise<Wor
       // If 409 (already active), rethrow so caller can handle redirect
       if (error?.status === 409) throw error;
       // If network failed mid-request, fall through to offline
-      if (!error?.status) {
+      if (!serverRefused(error)) {
         // Network error — create offline
       } else {
         throw error;
@@ -125,7 +126,7 @@ export async function offlineGetSession(requestedId: string): Promise<SessionWit
       await persistSessionState(result.session, result.exercise_logs || []);
       return { ...result, exercise_logs };
     } catch (error: any) {
-      if (error?.status) throw error;
+      if (serverRefused(error)) throw error;
       // Network error, try offline store
     }
   }
@@ -162,7 +163,7 @@ export async function offlineLogSet(requestedId: string, data: LogExerciseInput,
       await upsertOfflineLog(sessionId, log).catch(() => undefined);
       return log;
     } catch (error: any) {
-      if (error?.status) throw error;
+      if (serverRefused(error)) throw error;
       // Network error, fall through to offline
     }
   }
@@ -239,7 +240,7 @@ export async function offlineUpdateLog(
       await upsertOfflineLog(sessionId, log).catch(() => undefined);
       return log;
     } catch (error: any) {
-      if (error?.status) throw error;
+      if (serverRefused(error)) throw error;
     }
   }
 
@@ -297,7 +298,7 @@ export async function offlineDeleteLog(requestedSessionId: string, requestedLogI
       await deleteOfflineLog(sessionId, logId);
       return;
     } catch (error: any) {
-      if (error?.status) throw error;
+      if (serverRefused(error)) throw error;
     }
   }
 
@@ -459,7 +460,7 @@ async function offlineSessionAction(
           // If fetching active session also fails, fall through to offline
         }
       }
-      if (error?.status) throw error;
+      if (serverRefused(error)) throw error;
     }
   }
 

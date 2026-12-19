@@ -228,3 +228,34 @@ describe('local-first sets (live logger)', () => {
     expect((await getOfflineQueue()).map((m) => m.type)).toEqual(['LOG_SET', 'FINISH_SESSION']);
   });
 });
+
+describe('server down behind its gateway (502-504)', () => {
+  const gatewayDown = (status = 502) => Object.assign(new Error('Bad Gateway'), { status });
+
+  it('starts the clock and finishes on the phone, then sends both once the server answers', async () => {
+    const ready = {
+      id: 's-down', user_id: 'u1', status: 'paused' as const, total_duration_sec: 0,
+      started_at: new Date().toISOString(), created_at: new Date().toISOString(), workout_date: '2026-12-20',
+    };
+    await persistSessionState(ready, []);
+    setOnline(true);
+    mockApi.sessionAction.mockRejectedValueOnce(gatewayDown());
+    expect((await offlineResumeSession(ready.id)).status).toBe('in_progress');
+    mockApi.sessionAction.mockRejectedValue(gatewayDown(503));
+    expect((await offlineFinishSession(ready.id)).status).toBe('completed');
+    expect((await getOfflineQueue()).map((m) => m.type)).toEqual(['RESUME_SESSION', 'FINISH_SESSION']);
+
+    mockApi.sessionAction.mockReset();
+    mockApi.sessionAction.mockImplementation(async () => ({ id: ready.id }));
+    await processOfflineQueue();
+    expect(mockApi.sessionAction.mock.calls.map(([a]) => a)).toEqual(['resume', 'finish']);
+    expect(await getOfflineQueue()).toHaveLength(0);
+  });
+
+  it('still reports a real refusal', async () => {
+    setOnline(true);
+    mockApi.sessionAction.mockRejectedValueOnce(gatewayDown(403));
+    await expect(offlineFinishSession('s-refused')).rejects.toMatchObject({ status: 403 });
+    expect(await getOfflineQueue()).toHaveLength(0);
+  });
+});

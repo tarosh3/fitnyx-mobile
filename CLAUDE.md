@@ -408,6 +408,8 @@ _Claude updates this section automatically when corrections are made._
 
 - **Android's `keyboardDidShow` height leaves out the navigation bar** (`ReactRootView`: ime − systemBars), so anything pinned above the keyboard by that height must add `insets.bottom` on Android. Every `Sheet`'s main button was partly covered (found 2026-12-16).
 
+- **iOS: scrollers side by side inside a `ScrollView` block each other.** While one still spins, its scroll events make the outer `ScrollView` the JS responder, and that stops every scroller inside it (Android marks these events to be skipped). Set `disableScrollViewPanResponder` on the outer one (`StepScaffold hasWheels`); turning its bounce off doesn't help. Judge it with many quick swipes: one good pair proved nothing (2026-12-20, date-of-birth wheels).
+
 ### Notifications (notifee)
 
 - **Workout notification clocks derive from the session, not the previous timer render.** Running time = stored duration + the current resume interval; paused time = stored duration only. Keep notification actions tied to their session ID and phase, and persist the confirmed API duration before an offline resume. The ready state must show Start and never resume on mount.
@@ -430,6 +432,7 @@ _Claude updates this section automatically when corrections are made._
 ### Offline mode (audit 2026-10-12)
 
 - **A network failure has no `status`; an HTTP error has one.** Branch on `(error as { status?: number }).status` — offline paths fall back to cache/queue, only real HTTP errors get logged or alerted. Never `console.error` a no-status error (it shows a red LogBox toast in dev for an expected offline state).
+- **A 502–504 is not a refusal.** Render's gateway answers with one while the server is down or starting. Offline write paths decide with `serverRefused(error)` (`src/lib/network.ts`), never with `error.status` alone. Until 2026-12-20 a workout during an outage couldn't start its clock or finish, and nothing was kept for later.
 - **Never sign out on `AuthRetryableFetchError`.** Offline with an expired access token, Supabase's refresh fails retryably and keeps the session. `getAccessToken` (src/lib/api.ts) throws `NetworkUnavailableError` (no status) instead; AuthProvider boots offline from `getStoredUser()`. Treating it as "session dead" logged users out and wiped the offline queue.
 - **`signOut()` calls `supabase.auth.signOut()` FIRST and wipes local data only if it succeeds.** Offline, Supabase's sign-out fails and keeps the session; wiping first deleted unsynced work while leaving the user signed in. Settings blocks sign-out offline.
 - **Cache TTL = freshness, not lifetime.** `idbGet`/`cacheGet` return null when expired but never delete; `cacheGetStale`/`idbGetStale` return the last value regardless. Hydrate screens (and offline fallbacks) with `cacheGetStale`. Never `cacheInvalidate` an offline-relevant cache just to force a refetch — the screens refetch on focus anyway (record.tsx did this and emptied the offline Roam list).

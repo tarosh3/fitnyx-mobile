@@ -15,6 +15,8 @@ interface StepScaffoldProps {
   saving?: boolean;
   disabled?: boolean;
   error?: string;
+  /** The step's content has its own vertical scrollers (the date wheels). */
+  hasWheels?: boolean;
 }
 
 export function StepScaffold({
@@ -26,6 +28,7 @@ export function StepScaffold({
   saving = false,
   disabled = false,
   error,
+  hasWheels = false,
 }: StepScaffoldProps) {
   const palette = useThemeColors();
   const isDisabled = disabled || saving;
@@ -58,6 +61,10 @@ export function StepScaffold({
         contentContainerStyle={styles.contentWrap}
         keyboardShouldPersistTaps="handled"
         nestedScrollEnabled
+        // On iOS a wheel that is still spinning makes this scroll view claim the next
+        // touch, and the second wheel then ignores the swipe (2026-12-20). Only for
+        // steps with wheels: it also turns off "tap outside to close the keyboard".
+        disableScrollViewPanResponder={hasWheels}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>{children}</View>

@@ -111,7 +111,7 @@ export function SetHeader({ t }: { t: TrackingType }) {
   const label = (s: string) => <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.head, styles.flex, { color: c.mutedText }]}>{s}</Text>;
   return (
     <View style={styles.row} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.head, styles.n, { color: c.mutedText }]}>Set</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.n, styles.head, { color: c.mutedText }]}>Set</Text>
       {hasTimer(t) ? null : <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.head, styles.last, { color: c.mutedText }]}>Last</Text>}
       {label(a)}{label(b)}
       {hasTimer(t) ? <View style={styles.timerSpace} /> : null}
