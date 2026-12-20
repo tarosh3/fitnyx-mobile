@@ -64,7 +64,7 @@ export function ProgramDetailScreen() {
       await activateWorkoutPlan(program.id);
       await queryClient.invalidateQueries({ queryKey: retentionMetricsKey(user?.id) });
       setConfirm(false);
-      toast(`${program.title} started — today’s workout is on Train`, 'success');
+      toast(`${program.title} is on. Your next workout is on Train`, 'success');
       router.dismissTo('/workouts');
     } catch {
       toast('Couldn’t start the program. Check your connection and try again.', 'error');

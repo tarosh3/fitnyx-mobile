@@ -36,7 +36,7 @@ export function InsightsPanel({ summary, offline, goal, today }: {
         <Tile label="Avg intake" value={r.avgKcal !== null ? fmt(r.avgKcal) : '—'}
           note={r.pctOfGoal !== null ? `${r.pctOfGoal}% of goal` : 'Log a full day'} tone={r.pctOfGoal !== null && r.pctOfGoal > 110 ? c.diet.over : c.mutedText} />
         <Tile label="Avg protein" value={r.avgProtein !== null ? `${r.avgProtein} g` : '—'} note={`Goal ${Math.round(goal.protein)} g`} tone={c.mutedText} />
-        <Tile label="Logging" value={`${summary.streak_days} ${summary.streak_days === 1 ? 'day' : 'days'}`} note="in a row" tone={c.accent} />
+        <Tile label="Food logged" value={`${summary.streak_days} ${summary.streak_days === 1 ? 'day' : 'days'}`} note="in a row" tone={c.accent} />
       </View>
       <CaloriesChart days={summary.days} goal={goal.kcal} today={today} />
       {r.split ? <MacroBalance you={r.split} target={r.targetSplit} /> : null}

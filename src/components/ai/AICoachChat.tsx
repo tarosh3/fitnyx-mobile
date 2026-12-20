@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform,
+  FlatList, Keyboard, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import Markdown from 'react-native-markdown-display';
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FiloMark } from '@/src/components/ai/FiloMark';
 import { ReportAnswer } from '@/src/components/ai/ReportAnswer';
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
+import { useKeyboardHeight } from '@/src/hooks/useKeyboardHeight';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { MAX_LONG_TEXT, sanitizeGeneralText } from '@/src/lib/validators';
 import { useAICoach } from '@/src/providers/AICoachProvider';
@@ -45,7 +46,9 @@ export function AICoachChat() {
   const { isOnline } = useNetworkStatus();
   const [inputValue, setInputValue] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  // Padded by hand, like Sheet: on Android KeyboardAvoidingView left the chat
+  // floating above the bottom after the keyboard closed (2026-12-20).
+  const keyboard = useKeyboardHeight(isOpen);
   const [inputFocused, setInputFocused] = useState(false);
   const [inputHeight, setInputHeight] = useState(44);
   const [showLatest, setShowLatest] = useState(false);
@@ -56,12 +59,6 @@ export function AICoachChat() {
   const canSend = isOnline && !isLoading && !isSending && freeLeft !== 0;
   const roomy = width >= 600;
   const compact = height < 740 || fontScale > 1.2;
-
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardVisible(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
 
   useEffect(() => { if (isOpen) void loadThreads(); }, [isOpen, loadThreads]);
   useEffect(() => {
@@ -87,16 +84,15 @@ export function AICoachChat() {
   };
 
   return (
-    <Modal transparent animationType="slide" visible={isOpen} onRequestClose={close} statusBarTranslucent>
+    <Modal transparent animationType="slide" visible={isOpen} onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.backdrop}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-        <KeyboardAvoidingView
+        <View
           pointerEvents="box-none"
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={[styles.modalLayout, {
             paddingTop: insets.top + spacing.sm,
             paddingLeft: insets.left, paddingRight: insets.right,
-            paddingBottom: roomy ? Math.max(insets.bottom, spacing.xl) : 0,
+            paddingBottom: keyboard ? keyboard + (Platform.OS === 'android' ? insets.bottom : 0) : roomy ? Math.max(insets.bottom, spacing.xl) : 0,
           }]}
         >
           <View accessibilityViewIsModal style={[styles.panel, {
@@ -104,7 +100,7 @@ export function AICoachChat() {
             maxHeight: Math.min(height * 0.94, 900),
             borderBottomLeftRadius: roomy ? radii['2xl'] : 0,
             borderBottomRightRadius: roomy ? radii['2xl'] : 0,
-            paddingBottom: keyboardVisible ? spacing.sm : Math.max(roomy ? spacing.md : insets.bottom, spacing.md),
+            paddingBottom: keyboard ? spacing.sm : Math.max(roomy ? spacing.md : insets.bottom, spacing.md),
           }]}>
             <View accessible={false} style={[styles.grabber, { backgroundColor: c.border }]} />
             <View style={styles.header}>
@@ -253,7 +249,7 @@ export function AICoachChat() {
                 : <Text style={[styles.composerHint, { color: c.mutedText }]}>A little support for your everyday progress.</Text>}
             </View> : null}
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );
@@ -267,7 +263,7 @@ function formatThreadDate(value: string): string {
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
 }
 
 const styles = StyleSheet.create({

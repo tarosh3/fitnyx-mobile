@@ -62,10 +62,10 @@ export async function getThreadMessages(threadId: string): Promise<AIMessage[]> 
   return fetchWithAuth(`/agent/threads/${threadId}/messages`);
 }
 
-export async function sendThreadMessage(threadId: string, message: string): Promise<{ response: string }> {
+export async function sendThreadMessage(threadId: string, message: string, language?: string): Promise<{ response: string }> {
   return fetchWithAuth(`/agent/threads/${threadId}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, ...(language ? { language } : {}) }),
   });
 }
 

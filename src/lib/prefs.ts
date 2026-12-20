@@ -1,5 +1,4 @@
-// Local-only user preferences (no backend sync).
-// Persisted to AsyncStorage; reset on app reinstall.
+// User preferences, kept on the phone; a copy of the ones below goes to the server (backup.ts).
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,6 +10,9 @@ const KEYS = {
   videoDownloads: 'fitnyx:downloads:videos',
   healthSync: 'fitnyx:health:sync',
 } as const;
+
+/** Copied to the server. Not health sync or downloads: those belong to this phone. */
+export const BACKUP_PREF_KEYS: readonly string[] = [KEYS.weightUnit, KEYS.heightUnit, KEYS.language];
 
 export type WeightUnit = 'kg' | 'lbs';
 export type HeightUnit = 'cm' | 'ft';

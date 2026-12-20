@@ -25,6 +25,7 @@ import { raceCandidates, type GhostTarget } from '@/src/features/roam/ghost';
 import { loadGhost, startGhost, takePendingRace } from '@/src/features/roam/ghostStore';
 import { startGoalTracker } from '@/src/features/roam/goalTracker';
 import { getRecordingFor } from '@/src/features/roam/recordingStore';
+import { roamPermissionUnasked } from '@/src/features/roam/tracking';
 import { useRoamActivities } from '@/src/features/roam/useRoamActivities';
 import { useRoamRecording } from '@/src/features/roam/useRoamRecording';
 import { countUse } from '@/src/features/usage/store';
@@ -45,14 +46,14 @@ export default function RoamScreen() {
   // from Home's goals, cardio or the Arena it sits on top of that screen.
   const [pushed] = useState(() => router.canGoBack());
   const { user } = useAuth();
-  const { data, pending, loading, error, refresh: reloadRoams } = useRoamActivities(user?.id);
+  const { data, list, pending, loading, error, refresh: reloadRoams, hasMore, loadMore, loadingMore, moreFailed } = useRoamActivities(user?.id);
   const recording = useRoamRecording();
   const [type, setType] = useState<ActivityType>('stride');
   const [starting, setStarting] = useState(false);
   // `starting` disables the button only after a render; a double tap got in
   // first and started two recordings.
   const startingRef = useRef(false);
-  const [notice, setNotice] = useState<'denied' | 'blocked' | 'failed' | null>(null);
+  const [notice, setNotice] = useState<'ask' | 'denied' | 'blocked' | 'failed' | null>(null);
   const [inProgress, setInProgress] = useState(false);
   const goals = useGoals();
   const today = useTodayActivity(goals.data?.weight_kg ?? null);
@@ -102,6 +103,16 @@ export default function RoamScreen() {
   };
 
   const onStart = async () => {
+    if (startingRef.current) return;
+    // The first time, say what the system questions are for before they appear.
+    if (await roamPermissionUnasked()) {
+      setNotice('ask');
+      return;
+    }
+    await begin();
+  };
+
+  const begin = async () => {
     if (startingRef.current) return;
     startingRef.current = true;
     setStarting(true);
@@ -189,26 +200,35 @@ export default function RoamScreen() {
         {pending.map((a) => (
           <ActivityRow key={a.id} activity={a} pending />
         ))}
-        {data?.data.map((a) => (
+        {list.map((a) => (
           <ActivityRow key={a.id} activity={a} onPress={() => router.push(`/roam/${a.id}`)} />
         ))}
+        {hasMore ? (
+          <Button title={moreFailed ? 'Try again' : 'Show older Roams'} variant="secondary" onPress={loadMore} loading={loadingMore} />
+        ) : null}
+        {moreFailed ? <Text style={[styles.hint, { color: palette.mutedText }]}>Couldn’t load older Roams. Check your connection.</Text> : null}
       </View>
 
       <ConfirmModal
         visible={notice !== null}
-        title={notice === 'failed' ? "COULDN'T START" : 'LOCATION NEEDED'}
+        title={notice === 'failed' ? "COULDN'T START" : notice === 'ask' ? 'BEFORE YOU START' : 'LOCATION NEEDED'}
         message={
-          notice === 'blocked'
+          notice === 'ask'
+            ? 'Your phone will ask for a few things:\n\n• Location, to draw your route and measure distance\n• Notifications, for the live pause button\n• Physical activity, to count steps and leave out car rides\n\nOnly location is required.'
+            : notice === 'blocked'
             ? 'Location access is turned off for FitNyx. Allow it in Settings ("While using the app") to record a Roam.'
             : notice === 'denied'
               ? 'Roam needs your location to map your route and measure distance.'
               : 'GPS tracking could not start. Check that location services are on and try again.'
         }
-        confirmLabel={notice === 'blocked' ? 'OPEN SETTINGS' : 'OK'}
-        showCancel={notice === 'blocked'}
+        confirmLabel={notice === 'ask' ? 'CONTINUE' : notice === 'failed' ? 'OK' : 'OPEN SETTINGS'}
+        cancelLabel="NOT NOW"
+        showCancel={notice !== 'failed'}
         onConfirm={() => {
-          if (notice === 'blocked') Linking.openSettings();
+          const was = notice;
           setNotice(null);
+          if (was === 'ask') void begin();
+          else if (was !== 'failed') void Linking.openSettings();
         }}
         onCancel={() => setNotice(null)}
       />

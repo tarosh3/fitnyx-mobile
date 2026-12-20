@@ -16,7 +16,8 @@ interface Option<T extends string> {
 
 interface Props<T extends string> {
   options: Option<T>[];
-  value: T;
+  /** null: nothing is picked yet. */
+  value: T | null;
   onChange: (next: T) => void;
 }
 
@@ -27,7 +28,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
 
   useEffect(() => {
     const next = options.findIndex((o) => o.value === value);
-    if (next >= 0) indexSV.value = withSpring(next, motion.spring.snappy);
+    if (next < 0) return;
+    indexSV.value = indexSV.value < 0 ? next : withSpring(next, motion.spring.snappy);
   }, [value, options, indexSV]);
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -44,18 +46,14 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
       onLayout={onLayout}
       style={[styles.track, { backgroundColor: c.surface, borderColor: c.border }]}
     >
-      <Animated.View
-        style={[
-          styles.thumb,
-          { backgroundColor: c.primary },
-          thumbStyle,
-        ]}
-      />
+      {value != null ? <Animated.View style={[styles.thumb, { backgroundColor: c.primary }, thumbStyle]} /> : null}
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <Pressable
             key={opt.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             style={styles.option}
             onPress={() => onChange(opt.value)}
           >

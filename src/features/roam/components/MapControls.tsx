@@ -1,5 +1,5 @@
 import { Minus, Mountain, Move, Navigation, Plus } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type } from '@/src/styles/tokens';
 
@@ -29,9 +29,12 @@ interface Props {
  * The Roam map's buttons, all on the right like a navigation app:
  * heading-up (live), terrain and 3D/2D at the top; zoom in/out as one pill
  * above the attribution button, with 3D/2D above it while the top is hidden.
+ * On a short map the top buttons sit in a row, or the zoom pill would cover them.
  */
 export function MapControls(p: Props) {
   const palette = useThemeColors();
+  const [height, setHeight] = useState(0);
+  const inRow = height > 0 && height < COLUMN_MIN_HEIGHT;
   const tilt = (
     <MapButton label={p.tilted ? 'Flat map view' : '3D map view'} selected={p.tilted} onPress={p.onToggleTilt}>
       {/* Shows what a tap switches to. */}
@@ -40,6 +43,7 @@ export function MapControls(p: Props) {
   );
   return (
     <>
+      <View pointerEvents="none" testID="map-controls-size" style={StyleSheet.absoluteFill} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} />
       {p.onToggleDrag && !p.topHidden ? (
         <View style={styles.topLeft}>
           <MapButton label={p.dragOn ? 'Stop moving the map' : 'Move the map'} selected={!!p.dragOn} onPress={p.onToggleDrag}>
@@ -48,7 +52,7 @@ export function MapControls(p: Props) {
         </View>
       ) : null}
       {p.topHidden ? null : (
-        <View style={styles.column}>
+        <View style={[styles.column, inRow && styles.row]}>
           {p.live ? (
             <MapButton
               label={p.headingUp ? 'Map faces north' : 'Map turns with you'}
@@ -99,8 +103,12 @@ function MapButton({ label, selected, onPress, children }: { label: string; sele
   );
 }
 
+/** Three stacked buttons (12 + 3 × 40 + 2 × 10) over the zoom pill (80 + 52), with a gap. */
+const COLUMN_MIN_HEIGHT = 300;
+
 const styles = StyleSheet.create({
   column: { position: 'absolute', top: 12, right: 12, gap: 10 },
+  row: { flexDirection: 'row' },
   topLeft: { position: 'absolute', top: 12, left: 12 },
   button: {
     width: 40,

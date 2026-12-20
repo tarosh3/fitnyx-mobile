@@ -24,7 +24,7 @@ interface HomeLevelProgressProps {
 }
 
 function formatCount(value: number): string {
-  return Math.max(0, Math.round(Number.isFinite(value) ? value : 0)).toLocaleString();
+  return Math.max(0, Math.round(Number.isFinite(value) ? value : 0)).toLocaleString('en-US');
 }
 
 export function HomeWeekSummary({
@@ -77,7 +77,7 @@ export function HomeWeekSummary({
         {days.map(({ date, key, count }) => {
           const completed = count > 0;
           const isToday = key === todayKey;
-          const dayLabel = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+          const dayLabel = date.toLocaleDateString('en-GB', { weekday: 'long', month: 'short', day: 'numeric' });
           return (
             <View
               key={key}

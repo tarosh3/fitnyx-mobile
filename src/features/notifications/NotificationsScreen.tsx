@@ -11,7 +11,7 @@ import { Skeleton } from '@/src/components/ui/Skeleton';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { AppNotification } from '@/src/lib/api/notifications';
 import { haptic } from '@/src/lib/haptics';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { useNotifications } from './data';
 import { groupNotifications, notificationTarget, type InboxFilter } from './model';
@@ -28,7 +28,7 @@ export function NotificationsScreen() {
   const c = useThemeColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const workout = useWorkoutOverlayInset();
+  const workout = useOverlayInset();
   const { data, change, loading, failed, refresh, hasMore: hasNextPage, loadMore, moreFailed, loadingMore } = useNotifications();
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [menu, setMenu] = useState<Menu | null>(null);

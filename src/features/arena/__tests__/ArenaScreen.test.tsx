@@ -17,7 +17,7 @@ jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'd
 // Reanimated doesn't load in jest (see profilePhoto.test.tsx); the board tabs aren't under test here.
 jest.mock('@/src/components/ui/SegmentedControl', () => ({ SegmentedControl: () => null }));
 jest.mock('@/src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
-jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
+jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useOverlayInset: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/src/lib/network', () => ({ isDefinitelyOffline: () => Promise.resolve(false) }));
 jest.mock('@/src/lib/cache', () => ({

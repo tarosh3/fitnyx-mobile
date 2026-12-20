@@ -1,11 +1,13 @@
 import { BrandLoader } from '@/src/components/ui/BrandLoader';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AtSign, Check, X } from 'lucide-react-native';
 
 import { Input } from '@/src/components/ui/Input';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { checkAndLockUsername, CheckAndLockResponse, getUsernameSuggestions } from '@/src/lib/api/username';
+import { USERNAME_HINT, usernameProblem } from '@/src/features/profile/usernameRules';
+import { useAuth } from '@/src/providers/AuthProvider';
 import { OnboardingStepProps } from '@/src/features/onboarding/types';
 import { StepScaffold } from '@/src/features/onboarding/steps/StepScaffold';
 
@@ -27,7 +29,8 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
   const [status, setStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [isLocked, setIsLocked] = useState(false);
+  const { userProfile } = useAuth();
+  const [firstName, setFirstName] = useState(userProfile?.first_name ?? '');
   const [resolving, setResolving] = useState(true);
 
   const previousUsernameRef = useRef('');
@@ -74,17 +77,6 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
     return () => { cancelled = true; };
   }, []);
 
-  const validateLocally = useCallback((value: string) => {
-    if (!value) return { valid: false, error: '' };
-    if (value.length < 3) return { valid: false, error: 'Username must be at least 3 characters' };
-    if (value.length > 30) return { valid: false, error: 'Username must be at most 30 characters' };
-    if (!/^[a-z0-9._]+$/.test(value.toLowerCase())) return { valid: false, error: 'Only letters, numbers, dots and underscores allowed' };
-    if (value.startsWith('.')) return { valid: false, error: 'Cannot start with a dot' };
-    if (value.endsWith('.')) return { valid: false, error: 'Cannot end with a dot' };
-    if (value.includes('..')) return { valid: false, error: 'Cannot have consecutive dots' };
-    return { valid: true, error: '' };
-  }, []);
-
   useEffect(() => {
     // Don't run debounced checks until initial resolution is done
     if (resolving) return;
@@ -93,16 +85,14 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
       setStatus('idle');
       setError('');
       setSuggestions([]);
-      setIsLocked(false);
       return;
     }
 
-    const local = validateLocally(debouncedUsername);
-    if (!local.valid) {
+    const problem = usernameProblem(debouncedUsername);
+    if (problem) {
       setStatus('invalid');
-      setError(local.error);
+      setError(problem);
       setSuggestions([]);
-      setIsLocked(false);
       return;
     }
 
@@ -119,31 +109,30 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
         if (response.error) {
           setStatus('invalid');
           setError(response.error);
-          setIsLocked(false);
           return;
         }
 
         if (response.available) {
           setStatus('available');
-          setIsLocked(response.locked);
           previousUsernameRef.current = debouncedUsername.toLowerCase();
           setSuggestions([]);
         } else {
           setStatus('taken');
-          setIsLocked(false);
           setSuggestions(response.suggestions || []);
         }
       } catch {
         setStatus('invalid');
-        setError('Failed to check username');
-        setIsLocked(false);
+        setError('Couldn’t check this name. Check your connection, then change a letter to try again.');
       }
     };
 
     checkUsername();
-  }, [debouncedUsername, validateLocally, resolving]);
+  }, [debouncedUsername, resolving]);
 
-  const canContinue = status === 'available' && isLocked && !saving;
+  // The server holds the name while its cache is up; when it isn't, `locked` is false
+  // though the name is free, and saving checks it again anyway. Waiting for the hold
+  // kept Continue off with no reason shown (2026-12-20).
+  const canContinue = status === 'available' && debouncedUsername === username && !saving;
 
   const indicator = (() => {
     if (resolving || status === 'checking') return <BrandLoader size="small" color={palette.mutedText} />;
@@ -159,10 +148,9 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
     <StepScaffold
       title="Choose your username"
       subtitle="This is how others will find you on FitNyx."
-      onContinue={() => onNext({ username: username.toLowerCase() })}
+      onContinue={() => onNext({ username: username.toLowerCase(), ...(firstName.trim() ? { first_name: firstName.trim() } : null) })}
       saving={saving}
       disabled={!canContinue}
-      error={status === 'invalid' ? error : undefined}
     >
       <View style={styles.inputWrap}>
         <View style={styles.leftIcon}>
@@ -181,9 +169,12 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
         <View style={styles.rightIndicator}>{indicator}</View>
       </View>
 
-      {status === 'available' && isLocked ? (
-        <Text style={[styles.msg, { color: palette.success }]}>✓ @{username} is available and reserved for you</Text>
+      {status === 'available' ? (
+        <Text style={[styles.msg, { color: palette.success }]}>✓ @{username} is yours</Text>
       ) : null}
+      {/* Right under the box: the rules used to sit below the keyboard. */}
+      {status === 'invalid' ? <Text accessibilityLiveRegion="polite" style={[styles.msg, { color: palette.destructive }]}>{error}</Text> : null}
+      {status === 'idle' || status === 'checking' ? <Text style={[styles.msg, { color: palette.mutedText }]}>{USERNAME_HINT}</Text> : null}
       {status === 'taken' ? <Text style={[styles.msg, { color: palette.destructive }]}>✗ @{username} is already taken</Text> : null}
 
       {suggestions.length ? (
@@ -203,13 +194,16 @@ export function UsernameStep({ data, onNext, saving }: OnboardingStepProps) {
         </View>
       ) : null}
 
-      <View style={[styles.rules, { borderColor: palette.border, backgroundColor: `${palette.card}CC` }]}> 
-        <Text style={{ color: palette.mutedText, fontSize: 12, lineHeight: 19 }}>
-          <Text style={{ color: palette.text, fontWeight: '700' }}>Username rules:</Text>{'\n'}
-          • 3-30 characters{`\n`}
-          • Letters, numbers, dots, underscores only{`\n`}
-          • Cannot start/end with dot
-        </Text>
+      <View style={styles.nameWrap}>
+        <Text style={[styles.nameLabel, { color: palette.text }]}>What should we call you? <Text style={{ color: palette.mutedText }}>(optional)</Text></Text>
+        <Input
+          value={firstName}
+          onChangeText={setFirstName}
+          autoCapitalize="words"
+          maxLength={40}
+          placeholder="First name"
+          accessibilityLabel="First name, optional"
+        />
       </View>
     </StepScaffold>
   );
@@ -234,7 +228,7 @@ const styles = StyleSheet.create({
     right: 12,
   },
   msg: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -256,10 +250,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  rules: {
-    borderRadius: 14,
-    borderWidth: 1,
-    marginTop: 6,
-    padding: 12,
-  },
+  nameWrap: { gap: 8, marginTop: 14 },
+  nameLabel: { fontSize: 14, fontWeight: '600' },
 });

@@ -10,7 +10,7 @@ import { useFriends } from '@/src/features/friends/data';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { haptic } from '@/src/lib/haptics';
 import type { FeedFilter, Post } from '@/src/lib/api/posts';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { useFilteredFeed, type HomeFeed, type PostList } from './data';
 import { caughtUpIndex } from './model';
@@ -29,7 +29,7 @@ export function FeedPage({ feed, active, listRef, onOffset }: {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const icons = width < 365 || (width - 130) / Math.min(1.2, fontScale) < 228;
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const { list, seenAt, mark } = feed;
   const [filter, setFilter] = useState<FeedFilter | 'all'>('all');
   const [sharing, setSharing] = useState(false);

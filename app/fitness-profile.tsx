@@ -12,10 +12,9 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -26,6 +25,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
 import { SaveBar } from '@/src/components/ui/SaveBar';
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
@@ -41,9 +41,11 @@ import {
   FitnessProfile,
   getFitnessProfile,
   updateFitnessProfile,
+  type FitnessProfileUpdate,
 } from '@/src/lib/api/onboarding';
 import { kgToLbs, lbsToKg, useWeightUnit } from '@/src/lib/prefs';
 import { fmtWeight, limitDecimals } from '@/src/lib/decimal';
+import { DAYS, dayLabel, DIETARY, durationOptions, INJURIES, readDays, readDietary, readEquipment, readInjuries, writeInjuries } from '@/src/features/profile/fitnessProfile';
 import { radii, spacing, type as t } from '@/src/styles/tokens';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 
@@ -79,23 +81,11 @@ const WORKOUT_TYPES = [
   { value: 'mobility', label: 'Mobility', icon: Activity },
 ] as const;
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
 const TIME_SLOTS = [
   { value: 'morning', label: 'Morning', icon: Sunrise },
   { value: 'afternoon', label: 'Afternoon', icon: Sparkles },
   { value: 'evening', label: 'Evening', icon: Sunset },
 ] as const;
-
-const DIETARY = [
-  'Vegetarian',
-  'Vegan',
-  'Non-Veg',
-  'Eggetarian',
-  'Keto',
-  'Pescatarian',
-  'No preference',
-];
 
 const EQUIPMENT_OPTIONS = [
   { value: 'bodyweight', label: 'Bodyweight' },
@@ -136,12 +126,15 @@ export default function FitnessProfileScreen() {
   const [timeSlot, setTimeSlot] = useState<string>('');
   const [equipment, setEquipment] = useState<string[]>([]);
   const [dietary, setDietary] = useState<string[]>([]);
-  const [injuries, setInjuries] = useState('');
+  const [injuries, setInjuries] = useState<string[]>([]);
+  const [injuryNote, setInjuryNote] = useState('');
+  // Sent only when changed here: "full_gym" from onboarding says more than a list of chips.
+  const loadedEquipment = useRef('');
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Every editable field: Save is live only when one differs from what was loaded or saved.
   const form = useSaveState(
-    { primaryGoal, experienceLevel, yearsTraining, targetWeight, weeklyTarget, workoutTypes, duration, days, timeSlot, equipment, dietary, injuries },
+    { primaryGoal, experienceLevel, yearsTraining, targetWeight, weeklyTarget, workoutTypes, duration, days, timeSlot, equipment, dietary, injuries, injuryNote },
     { saving, online: isOnline }
   );
 
@@ -172,16 +165,20 @@ export default function FitnessProfileScreen() {
           weightUnit === 'kg' ? profile.target_weight_kg : kgToLbs(profile.target_weight_kg);
         setTargetWeight(fmtWeight(display));
       }
-      setWeeklyTarget(profile.weekly_workout_target ?? 3);
+      const savedDays = readDays(profile.preferred_days);
+      // Without a target of their own, the days they train are the target.
+      setWeeklyTarget(profile.weekly_workout_target ?? (savedDays.length || 3));
       setWorkoutTypes(profile.preferred_workout_type ?? []);
       setDuration(profile.workout_duration_min ?? 45);
-      setDays(profile.preferred_days ?? []);
+      setDays(savedDays);
       setTimeSlot(profile.preferred_time || '');
-      setEquipment(
-        profile.equipment_access ? profile.equipment_access.split(',').filter(Boolean) : []
-      );
-      setDietary(profile.dietary_preferences ?? []);
-      setInjuries((profile.injuries ?? []).join(', '));
+      const gear = readEquipment(profile.equipment_access);
+      loadedEquipment.current = [...gear].sort().join(',');
+      setEquipment(gear);
+      setDietary(readDietary(profile.dietary_preferences));
+      const hurt = readInjuries(profile.injuries, profile.injuries_other);
+      setInjuries(hurt.picked);
+      setInjuryNote(hurt.note);
     } catch (err) {
       if ((err as { status?: number })?.status) console.error('Failed to load fitness profile', err);
       setLoadFailed(true);
@@ -213,28 +210,31 @@ export default function FitnessProfileScreen() {
         ? weightUnit === 'kg'
           ? parseFloat(targetWeight)
           : lbsToKg(parseFloat(targetWeight))
-        : undefined;
+        : null;
 
-      const payload: Partial<FitnessProfile> = {
+      const payload: FitnessProfileUpdate = {
         // Unset stays unset: the server merges, so leaving it out keeps the saved goal.
         primary_goal: primaryGoal || undefined,
         experience_level: experienceLevel,
-        years_training: yearsTraining ? parseInt(yearsTraining, 10) : undefined,
-        target_weight_kg: targetWeightKg && !isNaN(targetWeightKg) ? targetWeightKg : undefined,
+        // null clears it; leaving it out would keep the old value (the server merges).
+        years_training: yearsTraining ? parseInt(yearsTraining, 10) : null,
+        target_weight_kg: targetWeightKg && !isNaN(targetWeightKg) ? targetWeightKg : null,
         weekly_workout_target: weeklyTarget,
         preferred_workout_type: workoutTypes,
         workout_duration_min: duration,
-        preferred_days: days,
-        preferred_time: timeSlot || undefined,
-        equipment_access: equipment.join(','),
+        preferred_days: readDays(days),
+        preferred_time: timeSlot,
+        equipment_access: [...equipment].sort().join(',') === loadedEquipment.current ? undefined : equipment.join(','),
         dietary_preferences: dietary,
-        injuries: injuries
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        ...writeInjuries(injuries, injuryNote),
       };
 
       await updateFitnessProfile(payload);
+      // The PUT answers with the stored row, not the flat profile, so the copy on the phone is merged here.
+      if (user) {
+        const before = await cacheGetStale<Record<string, unknown>>(cacheKeys.fitnessProfile(user.id)).catch(() => null);
+        cacheSet(cacheKeys.fitnessProfile(user.id), { ...before, ...payload }, cacheTTL.LONG).catch(() => undefined);
+      }
       form.markSaved();
     } catch (err: any) {
       console.error('Failed to save fitness profile', err);
@@ -254,14 +254,16 @@ export default function FitnessProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <KeyboardAvoidingView
-        behavior="padding"
+      <KeyboardSpace
         style={{ flex: 1 }}
       >
         {/* Sticky Header + Tabs */}
         <View style={{ paddingTop: insets.top + spacing.sm, backgroundColor: c.background }}>
           <View style={styles.headerRow}>
             <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              hitSlop={8}
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
               style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
             >
@@ -427,7 +429,7 @@ export default function FitnessProfileScreen() {
                   <Text style={[styles.fieldValue, { color: c.accent }]}>{duration} min</Text>
                 </View>
                 <View style={styles.stepperRow}>
-                  {[15, 30, 45, 60, 75, 90].map((mins) => {
+                  {durationOptions(duration).map((mins) => {
                     const active = duration === mins;
                     return (
                       <Pressable
@@ -478,7 +480,7 @@ export default function FitnessProfileScreen() {
                             { color: active ? c.primaryText : c.text },
                           ]}
                         >
-                          {d}
+                          {dayLabel(d)}
                         </Text>
                       </Pressable>
                     );
@@ -570,11 +572,27 @@ export default function FitnessProfileScreen() {
 
               <View style={{ gap: spacing.xs }}>
                 <Text style={[styles.fieldLabel, { color: c.mutedText }]}>INJURIES / LIMITATIONS</Text>
+                <View style={styles.chipRow}>
+                  {INJURIES.map((i) => {
+                    const active = injuries.includes(i.id);
+                    return (
+                      <PressableScale
+                        key={i.id}
+                        onPress={() => toggle(injuries, setInjuries, i.id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: active }}
+                        style={[styles.chip, { backgroundColor: active ? `${c.primary}1A` : c.surface, borderColor: active ? c.primary : c.border }]}
+                      >
+                        <Text style={[styles.chipText, { color: active ? c.accent : c.text }]}>{i.label}</Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
                 <View style={[styles.notesBox, { backgroundColor: c.surface, borderColor: c.border }]}>
                   <TextInput
-                    value={injuries}
-                    onChangeText={(v) => v.length <= 280 && setInjuries(v)}
-                    placeholder="Comma-separated (e.g. lower back, knee)"
+                    value={injuryNote}
+                    onChangeText={(v) => v.length <= 280 && setInjuryNote(v)}
+                    placeholder="Anything else, for example a weak left wrist"
                     placeholderTextColor={c.mutedText}
                     multiline
                     textAlignVertical="top"
@@ -592,7 +610,7 @@ export default function FitnessProfileScreen() {
         </View>
 
         <SaveBar status={form.status} onSave={save} error={saveError} />
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
       <ConfirmModal {...form.leave} />
     </View>
   );

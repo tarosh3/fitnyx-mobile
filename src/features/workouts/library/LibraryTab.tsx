@@ -1,15 +1,18 @@
 import { ContentSkeleton } from '@/src/components/ui/ContentSkeleton';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Search } from 'lucide-react-native';
+import { ChevronRight, Plus, Search } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type Part, PARTS, partLabel, partOf } from '@/src/features/workouts/model';
 import { searchExercises } from '@/src/features/workouts/search';
+import { Button } from '@/src/features/workouts/ui/Chrome';
+import { CreateExerciseForm } from '@/src/features/workouts/ui/CreateExerciseForm';
+import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { ExerciseThumb } from '@/src/features/workouts/ui/ExerciseThumb';
 import { WorkoutGlyph } from '@/src/features/workouts/ui/WorkoutGlyph';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { fetchExercises } from '@/src/lib/api/exercises';
 import { cacheGet, cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { getCatalog, syncCatalog } from '@/src/lib/offline/catalogCache';
@@ -40,7 +43,7 @@ async function prefetchParts() {
 }
 
 export function LibraryTab({ header }: { header: React.ReactElement }) {
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const c = useThemeColors();
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -51,6 +54,7 @@ export function LibraryTab({ header }: { header: React.ReactElement }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [catalog, setCatalog] = useState<Exercise[] | null>(null);
+  const [creating, setCreating] = useState(false);
   const req = useRef(0);
   const prefetched = useRef(false);
 
@@ -136,11 +140,16 @@ export function LibraryTab({ header }: { header: React.ReactElement }) {
           );
         })}
       </ScrollView>
+      {part === 'mine' ? (
+        <Button testID="library-create" variant={displayed.length ? 'secondary' : 'primary'} title="Create an exercise"
+          icon={<Plus size={20} color={displayed.length ? c.text : c.primaryText} />} onPress={() => setCreating(true)} style={styles.create} />
+      ) : null}
       {displayed.length ? <Text style={[styles.count, { color: c.mutedText }]}>{displayTotal.toLocaleString('en-US')} exercises</Text> : null}
     </View>
   );
 
   return (
+    <>
     <FlatList
       data={displayed}
       keyExtractor={(e) => e.uuid}
@@ -153,7 +162,7 @@ export function LibraryTab({ header }: { header: React.ReactElement }) {
       ListEmptyComponent={(!catalog && loading) ? <ContentSkeleton variant="list" label="Loading exercises" /> : (
         <Text style={[styles.empty, { color: c.mutedText }]}>
           {(!catalog && failed) ? 'Couldn’t load exercises. Check your connection.'
-            : part === 'mine' ? 'No exercises of your own yet. Add one from “Add exercise” in a workout or routine.'
+            : part === 'mine' ? 'No exercises of your own yet. Create one the library doesn’t have.'
               : 'No exercises match. Try a shorter word or another body part.'}
         </Text>
       )}
@@ -177,10 +186,21 @@ export function LibraryTab({ header }: { header: React.ReactElement }) {
       contentContainerStyle={[styles.content, { paddingBottom: 140 + workoutInset }]}
       showsVerticalScrollIndicator={false}
     />
+    <Sheet visible={creating} title="New exercise" subtitle="Not in the library? Add your own." onClose={() => setCreating(false)} scroll={false}>
+      <CreateExerciseForm initialTitle={query.trim()} cancelLabel="Cancel" onCancel={() => setCreating(false)}
+        onCreated={(ex) => {
+          setCreating(false);
+          setCatalog((prev) => (prev ? [ex, ...prev.filter((x) => x.uuid !== ex.uuid)] : prev));
+          setItems((prev) => [ex, ...prev.filter((x) => x.uuid !== ex.uuid)]);
+          router.push(`/workouts/exercise/${ex.uuid}`);
+        }} />
+    </Sheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  create: { flexGrow: 0, marginTop: spacing.md },
   content: { paddingBottom: 140 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radii.md + 2, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.md, minHeight: 52, marginTop: spacing.base },
   input: { flex: 1, fontFamily: type.weight.regular, fontSize: 16, minHeight: 48 },

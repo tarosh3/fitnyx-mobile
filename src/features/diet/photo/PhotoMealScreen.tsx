@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { uuidV4 } from '@/src/features/roam/recordingStore';
 import { BottomBar, Button, TopBar, useBottomBarSpace } from '@/src/features/workouts/ui/Chrome';
 import { useToast } from '@/src/features/workouts/ui/Toast';
@@ -50,7 +51,7 @@ export function PhotoMealScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: c.background }]}>
+    <KeyboardSpace style={[styles.fill, { backgroundColor: c.background }]}>
       <TopBar title="Meal photo" subtitle={`Adding to ${SLOT_LABELS[slot]}`} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
         {uri ? <Image source={{ uri }} style={[styles.photo, { backgroundColor: c.surface }]} resizeMode="cover" accessibilityLabel="Your meal photo" /> : null}
@@ -68,11 +69,11 @@ export function PhotoMealScreen() {
           <HintBox onRead={read} />
         </> : null}
       </ScrollView>
-      <BottomBar>
+      {state.status === 'error' ? null : <BottomBar>
         <Button title={done ? (items.length ? `Add ${items.length} item${items.length === 1 ? '' : 's'} · ${fmt(total.kcal)} kcal to ${SLOT_LABELS[slot]}` : 'Keep at least one food') : 'Reading…'}
           disabled={!items.length} loading={saving} onPress={save} />
-      </BottomBar>
-    </KeyboardAvoidingView>
+      </BottomBar>}
+    </KeyboardSpace>
   );
 }
 

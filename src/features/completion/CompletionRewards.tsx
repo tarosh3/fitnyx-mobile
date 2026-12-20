@@ -14,12 +14,12 @@ export function CompletionRewards({ screen, seed, xp, streak, eligible = true }:
     {/* No medal for a Roam that earned nothing. */}
     <View style={styles.art}>{eligible ? <CompletionArtwork screen={screen} slot="accent" seed={seed} /> : <View style={styles.noMedal}><Info size={24} color={c.mutedText} /></View>}</View>
     <View style={styles.copy}>
-      <Text style={[styles.value, { color: c.text }]}>{eligible ? `+${xp.toLocaleString()} XP` : 'Roam recorded'}</Text>
+      <Text style={[styles.value, { color: c.text }]}>{eligible ? `+${xp.toLocaleString('en-US')} XP` : 'Roam recorded'}</Text>
       <Text style={[styles.label, { color: c.mutedText }]}>{eligible ? 'Added to your progress' : 'This one didn’t earn XP'}</Text>
     </View>
     {streak != null ? <View style={[styles.streak, { borderLeftColor: c.border }]}>
       <View style={styles.streakValue}><Flame size={15} color={c.parts.cardio.fg} /><Text style={[styles.streakText, { color: c.text }]}>{streak} {streak === 1 ? 'week' : 'weeks'}</Text></View>
-      <Text style={[styles.label, { color: c.mutedText }]}>Current streak</Text>
+      <Text style={[styles.label, { color: c.mutedText }]}>Training streak</Text>
     </View> : null}
   </View>;
 }

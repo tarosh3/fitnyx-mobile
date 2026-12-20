@@ -5,13 +5,13 @@ import { Platform } from 'react-native';
 
 const mockExact = jest.fn();
 const mockOpen = jest.fn(() => Promise.resolve());
-jest.mock('@/src/lib/reminders', () => ({ canScheduleExactAlarms: () => mockExact(), openExactAlarmSettings: () => mockOpen() }));
+jest.mock('@/src/lib/reminders', () => ({ hasPermission: async () => true, canScheduleExactAlarms: () => mockExact(), openExactAlarmSettings: () => mockOpen() }));
 jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 
 import { ExactAlarmHint } from '../ExactAlarmHint';
 
 const os = Platform.OS;
-const show = async () => { const r = render(<ExactAlarmHint />); await act(async () => { await Promise.resolve(); }); return r; };
+const show = async () => { const r = render(<ExactAlarmHint />); await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }); return r; };
 beforeEach(async () => { Platform.OS = 'android'; mockExact.mockResolvedValue(false); await AsyncStorage.clear(); });
 afterAll(() => { Platform.OS = os; });
 

@@ -10,9 +10,11 @@ export const ALL_FILLED_STEP = 13;
  * It used to subtract 1, which reopened the step just saved.
  * 0 / 1 → Welcome (fresh start); all filled / unknown → the last screen.
  */
-export function resumeStepIndex(currentStep: number, stepNumbers: number[]): number {
+export function resumeStepIndex(currentStep: number, stepNumbers: number[], scheduleAnswered = true): number {
   if (!Number.isFinite(currentStep) || currentStep <= 1) return 0;
   const last = stepNumbers.length - 1;
+  // The backend doesn't wait for Schedule, so it answers 9 (Location) while that screen is still open.
+  if (currentStep === 9 && !scheduleAnswered && stepNumbers.includes(13)) return stepNumbers.indexOf(13);
   if (currentStep >= ALL_FILLED_STEP) return last;
   const at = stepNumbers.indexOf(Math.floor(currentStep));
   return at === -1 ? last : at;

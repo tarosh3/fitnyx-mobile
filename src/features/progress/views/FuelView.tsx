@@ -12,6 +12,7 @@ import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import type { Bucket, DateRange, Gran } from '../range';
 import { BigNumber, CardTitle, Dot, Empty, Eyebrow, Muted } from '../ui/bits';
+import { localDateKey } from '@/src/lib/api/workoutSessions';
 import { Bars } from '../ui/Charts';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -37,7 +38,11 @@ export function FuelView({ userId, range, buckets, gran }: { userId?: string; ra
     );
   }
 
-  const avg = (k: 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g') => logged.reduce((a, d) => a + d[k], 0) / logged.length;
+  // Today is still going on, so it isn't averaged: the same rule as Nutrition's Insights, so both show one number.
+  const today = localDateKey(new Date());
+  const done = logged.filter((d) => d.date !== today);
+  const counted = done.length ? done : logged;
+  const avg = (k: 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g') => counted.reduce((a, d) => a + d[k], 0) / counted.length;
   const kcal = avg('kcal');
   const macro = [
     { key: 'Protein', g: avg('protein_g'), kcal: avg('protein_g') * 4, color: c.diet.protein },
@@ -57,12 +62,12 @@ export function FuelView({ userId, range, buckets, gran }: { userId?: string; ra
     <View style={styles.stack}>
       <Card style={styles.card}>
         <Eyebrow>Calories</Eyebrow>
-        <BigNumber value={fmt(kcal)} unit="avg kcal / day" size={48} />
+        <BigNumber value={fmt(kcal)} unit={done.length ? 'avg kcal / day' : 'kcal so far today'} size={48} />
         <Muted>{goals ? `Target ${fmt(goals.kcal)} · ${Math.round((kcal / goals.kcal) * 100)}% of plan` : 'Set up a diet plan to compare with a target'}</Muted>
         <View style={styles.chart}>
           <Bars data={bars} height={110} target={goals?.kcal} accessibilityLabel={`Average calories by ${gran}`} />
         </View>
-        <Muted>{logged.length} of {summary.days.length} days logged{goals ? ' · dashed line: target' : ''}</Muted>
+        <Muted>{logged.length} of {summary.days.length} days logged{done.length && done.length < logged.length ? ' · today isn’t averaged yet' : ''}{goals ? ' · dashed line: target' : ''}</Muted>
       </Card>
 
       <Card style={styles.card}>

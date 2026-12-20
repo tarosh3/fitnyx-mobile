@@ -19,7 +19,18 @@ export function InjuriesStep({ data, onNext, saving }: OnboardingStepProps) {
   const [selected, setSelected] = useState<string[]>(data?.fitness_profile?.injuries || []);
   const [otherText, setOtherText] = useState(data?.fitness_profile?.injuries_other || '');
 
+  const [error, setError] = useState('');
+
+  const submit = () => {
+    if (selected.includes('other') && !otherText.trim()) {
+      setError('Tell us what hurts, or untick Other.');
+      return;
+    }
+    onNext({ injuries: selected.length ? selected : ['none'], injuries_other: selected.includes('other') ? otherText.trim() : '' });
+  };
+
   const toggle = (id: string) => {
+    setError('');
     if (id === 'none') {
       setSelected(['none']);
       return;
@@ -38,7 +49,8 @@ export function InjuriesStep({ data, onNext, saving }: OnboardingStepProps) {
     <StepScaffold
       title="Any injuries or limitations?"
       subtitle="We'll avoid exercises that might aggravate them."
-      onContinue={() => onNext({ injuries: selected.length ? selected : ['none'], injuries_other: otherText })}
+      onContinue={submit}
+      error={error}
       saving={saving}
     >
       <View style={styles.list}>
@@ -55,9 +67,11 @@ export function InjuriesStep({ data, onNext, saving }: OnboardingStepProps) {
 
       {selected.includes('other') ? (
         <Input
+          label="What should we look out for?"
+          autoFocus
           value={otherText}
-          onChangeText={setOtherText}
-          placeholder="Describe your injury..."
+          onChangeText={(v) => { setOtherText(v); setError(''); }}
+          placeholder="For example: weak left wrist"
           sanitize={(v) => sanitizeGeneralText(v, MAX_MEDIUM_TEXT)}
           maxLength={MAX_MEDIUM_TEXT}
         />

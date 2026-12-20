@@ -259,9 +259,13 @@ export function totals(
   return out;
 }
 
-/** XP for a finished workout — same formula as the server's lifetimeXPSQL. */
-export function workoutXp(durationSec: number, volumeKg: number): number {
-  return 300 + Math.round((durationSec / 60) * 5) + Math.round(volumeKg / 100);
+/** From here on a workout under 10 minutes earns part of the 300: finishing a 3-second one gave all of it. */
+const XP_BASE_RULE_FROM = Date.parse('2026-12-21T00:00:00Z');
+
+/** XP for a finished workout — same formula as the server's xpBaseSQL + lifetimeXPSQL (change both). */
+export function workoutXp(durationSec: number, volumeKg: number, finishedAt?: string | null): number {
+  const full = durationSec >= 600 || !finishedAt || Date.parse(finishedAt) < XP_BASE_RULE_FROM;
+  return (full ? 300 : Math.round(durationSec / 2)) + Math.round((durationSec / 60) * 5) + Math.round(volumeKg / 100);
 }
 
 /** What changed versus the routine, for the "Update routine?" question at Finish. */

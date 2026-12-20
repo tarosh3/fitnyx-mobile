@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useBuildProgram } from '@/src/features/program/data';
 import { usePlan } from '@/src/features/plan/data';
+import { cacheGetStale, cacheKeys } from '@/src/lib/cache';
+import { useAuth } from '@/src/providers/AuthProvider';
 import { Button } from '@/src/features/workouts/ui/Chrome';
 import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
@@ -22,6 +24,13 @@ export function BuildProgramSheet({ visible, onClose, onBuilt }: { visible: bool
   const [days, setDays] = useState(3);
   const [minutes, setMinutes] = useState<number>(45);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  // Only one program runs at a time: say which one this ends before it happens.
+  const [replaces, setReplaces] = useState<string | null>(null);
+  useEffect(() => {
+    if (!visible || !user) return;
+    cacheGetStale<{ activePlan?: { title?: string } | null }>(cacheKeys.dashboard(user.id)).then((d) => setReplaces(d?.activePlan?.title ?? null)).catch(() => undefined);
+  }, [visible, user?.id]);
 
   useEffect(() => {
     if (!visible) return;
@@ -47,7 +56,7 @@ export function BuildProgramSheet({ visible, onClose, onBuilt }: { visible: bool
   return (
     <Sheet visible={visible} onClose={onClose} title="Build my program"
       subtitle="Picked for your goal, equipment and injuries. Every workout's targets come from what you did last time."
-      footer={<Button testID="program-build" title={`Build ${weeks}-week program`} loading={busy} onPress={onBuild} />}>
+      footer={<Button testID="program-build" title={replaces ? `Replace with a ${weeks}-week program` : `Build ${weeks}-week program`} loading={busy} onPress={onBuild} />}>
       <View style={styles.body}>
         <Text style={[styles.label, { color: c.mutedText }]}>HOW LONG</Text>
         <View style={styles.chips}>
@@ -68,6 +77,11 @@ export function BuildProgramSheet({ visible, onClose, onBuilt }: { visible: bool
         <View style={styles.chips}>
           {MINUTES.map((m) => <Chip key={m} label={`${m} min`} on={minutes === m} onPress={() => setMinutes(m)} />)}
         </View>
+        {replaces ? (
+          <Text testID="program-replaces" style={[styles.replaces, { color: c.text, backgroundColor: c.surface }]}>
+            This ends “{replaces}”, the program you’re on now. Your past workouts stay in History.
+          </Text>
+        ) : null}
         {error ? <Text style={[styles.error, { color: c.destructive }]}>{error}</Text> : null}
       </View>
     </Sheet>
@@ -104,5 +118,6 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   step: { width: 48, height: 48, borderRadius: radii.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   days: { fontFamily: type.weight.extrabold, fontSize: 28, minWidth: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  replaces: { fontFamily: type.weight.medium, fontSize: 14, lineHeight: 20, padding: spacing.md, borderRadius: radii.md, marginTop: spacing.sm, overflow: 'hidden' },
   error: { fontFamily: type.weight.semibold, fontSize: 14, textAlign: 'center' },
 });

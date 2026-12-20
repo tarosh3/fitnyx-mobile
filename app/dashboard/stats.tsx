@@ -15,7 +15,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
+  type LayoutChangeEvent,
   PanResponder,
   Pressable,
   ScrollView,
@@ -54,6 +54,7 @@ import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { addToOfflineQueue } from '@/src/lib/cache/indexeddb';
 import { syncWeightToHealth } from '@/src/lib/health';
 import { useAuth } from '@/src/providers/AuthProvider';
+import { bodyEntryProblem } from '@/src/lib/bodyLimits';
 import { fmtWeight, limitDecimals } from '@/src/lib/decimal';
 import {
   cmToFt,
@@ -65,6 +66,7 @@ import {
 } from '@/src/lib/prefs';
 import { elevation, radii, spacing, type as t } from '@/src/styles/tokens';
 import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
+import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 
 type Metric = {
@@ -118,7 +120,7 @@ function withinRange(d: Date, range: Range): boolean {
 }
 
 function formatDateShort(s: string) {
-  return new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(s).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
 }
 
 function normalizeHistory(payload: any): Metric[] {
@@ -136,6 +138,7 @@ const CHART_PAD_TOP = 28;
 const CHART_PAD_BOTTOM = 36;
 const Y_AXIS_W = 34;
 const CHART_PAD_RIGHT = 12;
+const X_LABEL_W = 46;
 
 function WeightChart({
   data,
@@ -163,6 +166,8 @@ function WeightChart({
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
+  // The drawing sits inside the frame's padding; measured with it, the last point and its date were cut off.
+  const measure = (e: LayoutChangeEvent) => setWidth(Math.max(0, e.nativeEvent.layout.width - spacing.sm * 2));
   const pointsRef = useRef<{ x: number; y: number; value: number; date: string }[]>([]);
 
   const panResponder = useRef(
@@ -191,7 +196,7 @@ function WeightChart({
   // sort + project series with target weight in domain
   const { points, yMin, yMax, yMid, targetY, xLabels } = useMemo(() => {
     if (width === 0 || data.length < 2) {
-      return { points: [], yMin: 0, yMax: 0, yMid: 0, targetY: null as number | null, xLabels: [] as { x: number; label: string }[] };
+      return { points: [], yMin: 0, yMax: 0, yMid: 0, targetY: null as number | null, xLabels: [] as { x: number; label: string; anchor: 'start' | 'middle' | 'end' }[] };
     }
     const series = data
       .filter((m) => m.weight_kg != null)
@@ -225,16 +230,18 @@ function WeightChart({
 
     const tY = target != null ? CHART_HEIGHT - CHART_PAD_BOTTOM - ((target - yMinV) / yRange) * innerH : null;
 
-    // Spread x labels across 4-5 evenly-spaced indices
-    const labelCount = Math.min(5, series.length);
-    const step = Math.max(1, Math.floor((series.length - 1) / (labelCount - 1)));
-    const labels: { x: number; label: string }[] = [];
-    for (let i = 0; i < series.length; i += step) {
-      labels.push({ x: pts[i].x, label: formatDateShort(series[i].recorded_at) });
-    }
-    if (labels[labels.length - 1].x !== pts[pts.length - 1].x) {
-      labels.push({ x: pts[pts.length - 1].x, label: formatDateShort(series[series.length - 1].recorded_at) });
-    }
+    // First and last date always, then the ones between that have room.
+    const labels: { x: number; label: string; anchor: 'start' | 'middle' | 'end' }[] = [];
+    const last = pts.length - 1;
+    const end = { x: pts[last].x, label: formatDateShort(series[last].recorded_at), anchor: 'end' as const };
+    pts.forEach((p, i) => {
+      if (i === last) return;
+      const text = formatDateShort(series[i].recorded_at);
+      const prev = labels[labels.length - 1];
+      const room = !prev || (text !== prev.label && p.x - prev.x >= X_LABEL_W * (prev.anchor === 'start' ? 1.6 : 1.1));
+      if (room && (!prev || end.x - p.x >= X_LABEL_W * 1.6)) labels.push({ x: p.x, label: text, anchor: i === 0 ? 'start' : 'middle' });
+    });
+    if (end.label !== labels[labels.length - 1]?.label) labels.push(end);
 
     return { points: pts, yMin: yMinV, yMax: yMaxV, yMid: (yMinV + yMaxV) / 2, targetY: tY, xLabels: labels };
   }, [data, weightUnit, width, targetWeightKg]);
@@ -257,19 +264,21 @@ function WeightChart({
     return (
       <View
         style={[styles.chartFrame, { backgroundColor: cardBg, borderColor: border, height: CHART_HEIGHT + 16 }]}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onLayout={measure}
       />
     );
   }
   if (points.length === 0) return null;
 
+  // Whole numbers repeat ("75, 75, 74") when the range is a kilo or two.
+  const axis = (v: number) => v.toFixed(yMax - yMin < 4 ? 1 : 0);
   const path = points.reduce((acc, p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `${acc} L ${p.x} ${p.y}`), '');
   const area = `${path} L ${points[points.length - 1].x} ${CHART_HEIGHT - CHART_PAD_BOTTOM} L ${points[0].x} ${CHART_HEIGHT - CHART_PAD_BOTTOM} Z`;
 
   return (
     <View
       style={[styles.chartFrame, { backgroundColor: cardBg, borderColor: border }]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      onLayout={measure}
     >
       <View {...panResponder.panHandlers}>
         <Svg width={width} height={CHART_HEIGHT}>
@@ -308,13 +317,13 @@ function WeightChart({
 
           {/* Y axis labels */}
           <SvgText x={Y_AXIS_W - 6} y={CHART_PAD_TOP + 4} fill={mutedText} fontSize={t.size.micro} textAnchor="end">
-            {yMax.toFixed(0)}
+            {axis(yMax)}
           </SvgText>
           <SvgText x={Y_AXIS_W - 6} y={(CHART_PAD_TOP + (CHART_HEIGHT - CHART_PAD_BOTTOM)) / 2 + 4} fill={mutedText} fontSize={t.size.micro} textAnchor="end">
-            {yMid.toFixed(0)}
+            {axis(yMid)}
           </SvgText>
           <SvgText x={Y_AXIS_W - 6} y={CHART_HEIGHT - CHART_PAD_BOTTOM + 4} fill={mutedText} fontSize={t.size.micro} textAnchor="end">
-            {yMin.toFixed(0)}
+            {axis(yMin)}
           </SvgText>
 
           {/* Target weight line */}
@@ -350,7 +359,7 @@ function WeightChart({
               y={CHART_HEIGHT - 12}
               fill={mutedText}
               fontSize={t.size.micro}
-              textAnchor="middle"
+              textAnchor={l.anchor}
             >
               {l.label}
             </SvgText>
@@ -573,6 +582,8 @@ export default function StatsScreen() {
         notes: notes.trim() || undefined,
         source: 'user',
       };
+      const problem = bodyEntryProblem(input, weightUnit, heightUnit, Object.fromEntries(MEASUREMENT_PARTS.map((p) => [p.key, p.label])));
+      if (problem) { setFormError(problem); return; }
       const closeForm = () => {
         setMeasurements({});
         setNotes('');
@@ -645,6 +656,12 @@ export default function StatsScreen() {
     );
   }
 
+  // Good or bad depends on the goal: towards the target is green, away from it amber, and no target says nothing.
+  const nowKg = latest?.weight_kg;
+  const closer = delta && targetWeightKg != null && nowKg != null
+    ? Math.abs(nowKg - targetWeightKg) < Math.abs(nowKg - delta - targetWeightKg) : null;
+  const deltaColor = closer == null ? c.mutedText : closer ? c.success : c.warning;
+
   const currentBmi = bmiOf(latest?.weight_kg, latest?.height_cm);
 
   const weightDisplay = latest?.weight_kg != null
@@ -671,6 +688,9 @@ export default function StatsScreen() {
         {/* Header */}
         <View style={styles.headerRow}>
           <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
             style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
           >
@@ -698,16 +718,16 @@ export default function StatsScreen() {
           {delta != null ? (
             <View style={styles.deltaRow}>
               {delta < 0 ? (
-                <TrendingDown size={14} color={c.success} strokeWidth={2.4} />
+                <TrendingDown size={14} color={deltaColor} strokeWidth={2.4} />
               ) : delta > 0 ? (
-                <TrendingUp size={14} color={c.warning} strokeWidth={2.4} />
+                <TrendingUp size={14} color={deltaColor} strokeWidth={2.4} />
               ) : (
                 <Activity size={14} color={c.mutedText} strokeWidth={2.4} />
               )}
               <Text
                 style={[
                   styles.deltaText,
-                  { color: delta < 0 ? c.success : delta > 0 ? c.warning : c.mutedText },
+                  { color: deltaColor },
                 ]}
               >
                 {Math.abs(weightUnit === 'kg' ? delta : kgToLbs(delta)).toFixed(1)} {weightUnit} vs last entry
@@ -821,7 +841,7 @@ export default function StatsScreen() {
                     >
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={[styles.historyDate, { color: c.text }]}>
-                          {new Date(m.recorded_at).toLocaleDateString(undefined, {
+                          {new Date(m.recorded_at).toLocaleDateString('en-GB', {
                             weekday: 'short',
                             month: 'short',
                             day: 'numeric',
@@ -837,6 +857,8 @@ export default function StatsScreen() {
                       <Pressable
                         onPress={() => handleDelete(m.id)}
                         hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete entry"
                         style={{ padding: spacing.xs }}
                       >
                         <Trash2 size={18} color={c.destructive} strokeWidth={1.8} />
@@ -853,32 +875,22 @@ export default function StatsScreen() {
           <Button title="+ Log new entry" onPress={() => { setFormError(null); setLogOpen(true); }} />
         </View>
 
-        <View style={{ height: spacing['2xl'] }} />
+        <View style={{ height: spacing['2xl'] + insets.bottom }} />
       </ScrollView>
 
-      {/* Log bottom sheet */}
-      <Modal
+      <Sheet
         visible={logOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setLogOpen(false)}
+        title="Log new entry"
+        onClose={() => setLogOpen(false)}
+        testID="log-entry"
+        footer={(
+          <>
+            {formError ? <Text testID="log-entry-error" accessibilityLiveRegion="polite" style={[styles.formError, { color: c.destructive }]}>{formError}</Text> : null}
+            <Button title={saving ? 'Saving…' : 'Save Entry'} onPress={handleSave} loading={saving} />
+          </>
+        )}
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setLogOpen(false)} />
-        <View style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border }]}>
-          <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: c.text }]}>Log new entry</Text>
-            <Pressable onPress={() => setLogOpen(false)}>
-              <Text style={[styles.sheetCancel, { color: c.mutedText }]}>Cancel</Text>
-            </Pressable>
-          </View>
-
-          <ScrollView
-            style={{ maxHeight: '85%' }}
-            contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.lg }}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+          <View style={{ gap: spacing.lg, paddingBottom: spacing.sm }}>
             {/* Weight */}
             <View style={{ gap: spacing.xs }}>
               <View style={styles.fieldHeader}>
@@ -895,6 +907,7 @@ export default function StatsScreen() {
                 </View>
               </View>
               <Field
+                accessibilityLabel={`Weight in ${weightUnit === 'kg' ? 'kilograms' : 'pounds'}`}
                 value={weight}
                 onChangeText={(v) => setWeight(limitDecimals(v))}
                 keyboardType="decimal-pad"
@@ -920,6 +933,7 @@ export default function StatsScreen() {
               </View>
               {heightUnit === 'cm' ? (
                 <Field
+                  accessibilityLabel="Height in centimetres"
                   value={heightCm}
                   onChangeText={(v) => setHeightCmInput(v.replace(/[^0-9.]/g, '').slice(0, 5))}
                   keyboardType="decimal-pad"
@@ -930,6 +944,7 @@ export default function StatsScreen() {
                 <View style={styles.row}>
                   <View style={{ flex: 1 }}>
                     <Field
+                      accessibilityLabel="Height, feet"
                       value={heightFt}
                       onChangeText={(v) => setHeightFt(v.replace(/[^0-9]/g, '').slice(0, 2))}
                       keyboardType="number-pad"
@@ -939,6 +954,7 @@ export default function StatsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Field
+                      accessibilityLabel="Height, inches"
                       value={heightIn}
                       onChangeText={(v) => setHeightIn(v.replace(/[^0-9]/g, '').slice(0, 2))}
                       keyboardType="number-pad"
@@ -1001,6 +1017,7 @@ export default function StatsScreen() {
                     <Text style={[styles.measureLabel, { color: c.text }]}>{p.label}</Text>
                     <View style={{ width: 110 }}>
                       <Field
+                        accessibilityLabel={`${p.label} in centimetres`}
                         value={measurements[p.key] || ''}
                         onChangeText={(v) =>
                           setMeasurements((prev) => ({
@@ -1022,6 +1039,7 @@ export default function StatsScreen() {
               <Text style={[styles.eyebrow, { color: c.mutedText }]}>NOTES (OPTIONAL)</Text>
               <View style={[styles.notesBox, { backgroundColor: c.surface, borderColor: c.border }]}>
                 <TextInput
+                  accessibilityLabel="Notes"
                   value={notes}
                   onChangeText={(v) => v.length <= 200 && setNotes(v)}
                   placeholder="How did this measurement go?"
@@ -1033,16 +1051,8 @@ export default function StatsScreen() {
                 />
               </View>
             </View>
-
-            {formError ? <Text style={[styles.formError, { color: c.destructive }]}>{formError}</Text> : null}
-            <Button
-              title={saving ? 'Saving…' : 'Save Entry'}
-              onPress={handleSave}
-              loading={saving}
-            />
-          </ScrollView>
-        </View>
-      </Modal>
+          </View>
+      </Sheet>
       <ConfirmModal
         visible={deleteId != null}
         variant="danger"
@@ -1204,40 +1214,6 @@ const styles = StyleSheet.create({
     fontSize: t.size.xs,
   },
   // sheet
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheet: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing['3xl'],
-    borderTopLeftRadius: radii['2xl'],
-    borderTopRightRadius: radii['2xl'],
-    borderWidth: StyleSheet.hairlineWidth,
-    maxHeight: '92%',
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 999,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  sheetTitle: {
-    fontFamily: t.weight.bold,
-    fontSize: t.size.h3,
-  },
-  sheetCancel: {
-    fontFamily: t.weight.semibold,
-    fontSize: t.size.body,
-  },
   fieldHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

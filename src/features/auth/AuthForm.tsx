@@ -237,9 +237,29 @@ export const AuthForm = forwardRef<AuthFormHandle, AuthFormProps>(function AuthF
         finishSignIn();
       }
     } catch (requestError: unknown) {
-      if (isMounted.current) setError(authErrorMessage(requestError));
+      // Not confirmed yet: the screen that can send the link again, not just an error.
+      const unconfirmed = mode === 'login' && String((requestError as Error)?.message ?? '').toLowerCase().includes('email not confirmed');
+      if (isMounted.current) unconfirmed ? setConfirmation('signup') : setError(authErrorMessage(requestError));
     } finally {
       endRequest();
+    }
+  };
+
+  // Confirmation emails get lost: send another, at most once a minute.
+  const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const resendEmail = async () => {
+    if (resend === 'sending' || resend === 'sent') return;
+    setResend('sending');
+    try {
+      const { error: resendError } = confirmation === 'forgot_password'
+        ? await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
+        : await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: EMAIL_CONFIRMED_URL } });
+      if (resendError) throw resendError;
+      if (!isMounted.current) return;
+      setResend('sent');
+      setTimeout(() => { if (isMounted.current) setResend('idle'); }, 60_000);
+    } catch {
+      if (isMounted.current) setResend('failed');
     }
   };
 
@@ -320,6 +340,11 @@ export const AuthForm = forwardRef<AuthFormHandle, AuthFormProps>(function AuthF
         >
           <Text style={styles.primaryButtonText}>Back to log in</Text>
           <ArrowRight color={palette.primaryText} size={19} />
+        </Pressable>
+        <Pressable accessibilityRole="button" testID="auth-resend" style={styles.textButton} onPress={resendEmail} disabled={resend === 'sending' || resend === 'sent'}>
+          <Text accessibilityLiveRegion="polite" style={resend === 'sent' ? styles.confirmHelp : styles.switchLink}>
+            {resend === 'sending' ? 'Sending…' : resend === 'sent' ? 'Sent again. Give it a minute.' : resend === 'failed' ? 'Couldn’t send it. Try again' : 'Send the email again'}
+          </Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => toggleMode(confirmation)}>
           <Text style={styles.switchLink}>Use a different email</Text>

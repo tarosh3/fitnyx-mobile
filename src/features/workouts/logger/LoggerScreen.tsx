@@ -76,6 +76,7 @@ export function LoggerScreen() {
   const restEnd = activityDetails.restEnd;
   useEffect(() => { void loadWorkoutDetails(sessionId); }, [sessionId]);
   const [pr, setPr] = useState<{ title: string; detail: string } | null>(null);
+  const [restHeight, setRestHeight] = useState(160);
   const [finishOpen, setFinishOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const logging = useRef(new Set<string>());
@@ -296,7 +297,8 @@ export function LoggerScreen() {
       for (const l of b.logs) await lg.deleteLog(bi, l.id);
       lg.removeBlock(bi);
       setOpen(null);
-      toast(`Removed ${b.exercise?.title ?? 'exercise'}`);
+      // Logged sets were asked about and are gone from the server; only an untouched exercise can come back.
+      toast(`Removed ${b.exercise?.title ?? 'exercise'}`, 'info', b.logs.length ? undefined : { label: 'Undo', onPress: () => lg.restoreBlock(bi, b) });
     } catch {
       toast('Couldn’t remove it. Try again.', 'error');
     }
@@ -331,7 +333,7 @@ export function LoggerScreen() {
         segments={blocks.map((b, i) => (blockDone(b) ? 'done' : i === expandedIdx ? 'current' : 'todo'))}
         onBack={leave} onStart={() => startTimer(true)} onPause={pauseTimer} onFinish={() => setFinishOpen(true)} onJump={jump} />
 
-      <Animated.ScrollView {...drag.scrollProps} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (restEnd ? 200 : spacing['2xl']) }]}>
+      <Animated.ScrollView {...drag.scrollProps} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + (restEnd && restNext ? restHeight + spacing['2xl'] : spacing['2xl']) }]}>
         {lg.plannedMissing ? (
           <View testID="logger-planned-missing" style={[styles.missing, { backgroundColor: c.card }]}>
             <View style={styles.missingHead}>
@@ -384,7 +386,7 @@ export function LoggerScreen() {
       </Animated.ScrollView>
 
       {restEnd && restNext ? (
-        <RestBar endTimestamp={restEnd} seconds={Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))} onAdjust={(end) => { void updateWorkoutDetails(sessionId, { restEnd: end }); }} onDone={() => { void updateWorkoutDetails(sessionId, { restEnd: undefined }); }}
+        <RestBar onHeight={setRestHeight} endTimestamp={restEnd} seconds={Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))} onAdjust={(end) => { void updateWorkoutDetails(sessionId, { restEnd: end }); }} onDone={() => { void updateWorkoutDetails(sessionId, { restEnd: undefined }); }}
           next={restNext} />
       ) : null}
 

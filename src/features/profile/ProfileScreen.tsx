@@ -15,7 +15,7 @@ import { useRoamActivities } from '@/src/features/roam/useRoamActivities';
 import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { ProfileHero } from './ProfileHero';
 import { ProfileMilestones } from './ProfileMilestones';
@@ -31,7 +31,7 @@ export function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const { user, userProfile, avatarUrl } = useAuth();
   const metrics = useRetentionMetrics(user?.id);
   const summaryQuery = useProgressSummary(user?.id);
@@ -88,7 +88,7 @@ export function ProfileScreen() {
 
         <View style={[styles.stats, { borderColor: c.border }]}>
           {stats.map((stat, index) => <View key={stat.label} accessible
-            accessibilityLabel={`${stat.label}: ${stat.value === undefined ? 'unavailable' : stat.value.toLocaleString()}`}
+            accessibilityLabel={`${stat.label}: ${stat.value === undefined ? 'unavailable' : stat.value.toLocaleString('en-US')}`}
             style={[styles.stat, wideText && { flexBasis: '45%' }, index > 0 && !wideText && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}>
             <Text testID={`profile-stat-${index}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
               style={[styles.statValue, { color: c.text }, width < 360 && { fontSize: 18, lineHeight: 25 }]}>{stat.value === undefined ? '—' : compactNumber(stat.value)}</Text>

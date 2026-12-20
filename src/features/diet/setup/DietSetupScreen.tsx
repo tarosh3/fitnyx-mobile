@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import React, { useRef } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { TopBar } from '@/src/features/workouts/ui/Chrome';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -15,12 +16,12 @@ export function DietSetupScreen() {
   const router = useRouter();
   const { user } = useAuth();
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: c.background }]}>
+    <KeyboardSpace style={[styles.fill, { backgroundColor: c.background }]}>
       <TopBar title="Your nutrition plan" subtitle="Personalised around you" onBack={() => router.back()} />
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {user ? <DietSetup userId={user.id} onCreated={() => router.back()} onStepChange={() => scroll.current?.scrollTo({ y: 0, animated: true })} /> : null}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSpace>
   );
 }
 

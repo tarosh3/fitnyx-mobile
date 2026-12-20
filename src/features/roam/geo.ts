@@ -87,6 +87,30 @@ export function haversine(lat1: number, lng1: number, lat2: number, lng2: number
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+/** Fixes at the start of a Roam that can be a leftover from somewhere else. */
+const STALE_START_FIXES = 5;
+/** Nobody on foot or a bike covers this between two fixes: the earlier one was a cached position. */
+const STALE_JUMP_M = 500;
+const STALE_JUMP_MPS = 100;
+
+/**
+ * Drops a cached first position. A phone can hand over where it last had GPS
+ * before the real fixes start; that one point drew a line across the map and
+ * added the height difference to the climb. Only the first few fixes are
+ * judged, and only an impossible jump drops them. Returns the same array when
+ * there is nothing to drop.
+ */
+export function dropStaleStart(points: RoamPoint[]): RoamPoint[] {
+  let from = 0;
+  for (let i = 1; i < Math.min(points.length, STALE_START_FIXES + 1); i++) {
+    const [aLat, aLng, aT] = points[i - 1];
+    const [bLat, bLng, bT] = points[i];
+    const d = haversine(aLat, aLng, bLat, bLng);
+    if (d > STALE_JUMP_M && d > STALE_JUMP_MPS * Math.max(1, bT - aT)) from = i;
+  }
+  return from ? points.slice(from) : points;
+}
+
 interface Interval {
   from: number;
   to: number;

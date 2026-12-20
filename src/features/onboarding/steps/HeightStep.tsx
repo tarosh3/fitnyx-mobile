@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { RulerPicker } from '@/src/features/onboarding/RulerPicker';
 import { nudge } from '@/src/features/onboarding/ruler';
@@ -33,6 +33,22 @@ export function HeightStep({ data, onNext, saving }: OnboardingStepProps) {
   const [text, setText] = useState(String(Math.round(data?.height_cm || 170)));
   const [error, setError] = useState('');
 
+  const [feetText, setFeetText] = useState(String(Math.floor(inches / 12)));
+  const [inchText, setInchText] = useState(String(inches % 12));
+  const showInches = (value: number) => {
+    setInches(value);
+    setFeetText(String(Math.floor(value / 12)));
+    setInchText(String(value % 12));
+  };
+  const typeFt = (feet: string, inch: string) => {
+    setError('');
+    const f = feet.replace(/[^0-9]/g, '');
+    const i = inch.replace(/[^0-9]/g, '');
+    setFeetText(f);
+    setInchText(i);
+    if (f) setInches(parseInt(f, 10) * 12 + (i ? parseInt(i, 10) : 0));
+  };
+
   const ruler = RULER[unit];
   const shown = unit === 'cm' ? heightCm : inches;
 
@@ -42,14 +58,14 @@ export function HeightStep({ data, onNext, saving }: OnboardingStepProps) {
       setHeightCm(value);
       setText(String(value));
     } else {
-      setInches(value);
+      showInches(value);
     }
   };
 
   const handleUnitChange = (nextUnit: Unit) => {
     if (nextUnit === unit) return;
     if (nextUnit === 'ft') {
-      setInches(cmToIn(heightCm));
+      showInches(cmToIn(heightCm));
     } else {
       const cm = inToCm(inches);
       setHeightCm(cm);
@@ -67,8 +83,12 @@ export function HeightStep({ data, onNext, saving }: OnboardingStepProps) {
 
   const handleSubmit = () => {
     const finalCm = unit === 'cm' ? heightCm : inToCm(inches);
+    if (unit === 'ft' && (!feetText || Number(inchText || 0) > 11)) {
+      setError(feetText ? 'Inches go from 0 to 11.' : 'Enter your height in feet and inches.');
+      return;
+    }
     if ((unit === 'cm' && !text) || finalCm < 100 || finalCm > 250) {
-      setError('Please enter a valid height (100-250 cm)');
+      setError(unit === 'cm' ? 'Please enter a valid height (100-250 cm)' : `Please enter a height from 3'4" to 8'2"`);
       return;
     }
     onNext({ height_cm: finalCm });
@@ -106,7 +126,14 @@ export function HeightStep({ data, onNext, saving }: OnboardingStepProps) {
               style={[measureStyles.value, { color: palette.text }]}
             />
           ) : (
-            <Text testID="height-value" style={[measureStyles.value, { color: palette.text }]}>{ftIn(inches)}</Text>
+            <View testID="height-value" style={styles.ftRow}>
+              <TextInput testID="height-feet" value={feetText} onChangeText={(v) => typeFt(v, inchText)} keyboardType="number-pad" selectTextOnFocus maxLength={1}
+                accessibilityLabel="Height, feet" style={[measureStyles.value, styles.ft, { color: palette.text }]} />
+              <Text style={[measureStyles.value, styles.mark, { color: palette.text }]}>{"'"}</Text>
+              <TextInput testID="height-inches" value={inchText} onChangeText={(v) => typeFt(feetText, v)} keyboardType="number-pad" selectTextOnFocus maxLength={2}
+                accessibilityLabel="Height, inches" style={[measureStyles.value, styles.ft, { color: palette.text }]} />
+              <Text style={[measureStyles.value, styles.mark, { color: palette.text }]}>{'"'}</Text>
+            </View>
           )}
           <Text style={[measureStyles.unit, { color: palette.mutedText }]}>
             {unit === 'cm' ? `cm · ≈ ${ftIn(cmToIn(heightCm))}` : `ft / in · ≈ ${inToCm(inches)} cm`}
@@ -130,8 +157,14 @@ export function HeightStep({ data, onNext, saving }: OnboardingStepProps) {
         accessibilityLabel="Height ruler"
       />
       <Text style={[measureStyles.hint, { color: palette.mutedText }]}>
-        {unit === 'cm' ? 'Slide the ruler, use − / +, or tap the number to type.' : 'Slide the ruler or use − / + (1 inch each).'}
+        Slide the ruler, use − / +, or tap the number to type.
       </Text>
     </StepScaffold>
   );
 }
+
+const styles = StyleSheet.create({
+  ftRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  ft: { minWidth: 44 },
+  mark: { minWidth: 0 },
+});

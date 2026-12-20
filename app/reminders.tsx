@@ -15,6 +15,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AppState,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -41,6 +42,7 @@ import {
   deleteReminder,
   describeSchedule,
   ensurePermission,
+  hasPermission,
   openExactAlarmSettings,
   rescheduleAll,
   sendTestNotification,
@@ -110,9 +112,26 @@ export default function RemindersScreen() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Reminder | null>(null);
 
+  // Switched off for the app, no reminder reaches the user: say so instead of "scheduled".
+  const [allowed, setAllowed] = useState(true);
   useEffect(() => {
-    ensurePermission();
-  }, []);
+    const check = () => hasPermission().then((ok) => {
+      setAllowed((was) => {
+        if (!was && ok) rescheduleAll().catch(() => undefined); // allowed again: put them back
+        return ok;
+      });
+    }).catch(() => undefined);
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
+    return () => sub.remove();
+  }, [items.length]);
+  const allow = async () => {
+    const ok = await ensurePermission();
+    setAllowed(ok);
+    if (ok) rescheduleAll().catch(() => undefined);
+    else if (Platform.OS === 'ios') Linking.openURL('app-settings:').catch(() => undefined);
+    else Linking.openSettings().catch(() => undefined);
+  };
 
   const openNew = () => {
     setEditor(null);
@@ -150,6 +169,9 @@ export default function RemindersScreen() {
     <Screen scroll style={styles.screenOuter} contentContainerStyle={styles.screen}>
       <View style={styles.headerRow}>
         <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={8}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
           style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
         >
@@ -161,13 +183,28 @@ export default function RemindersScreen() {
         </View>
         <PressableScale
           onPress={openNew}
+          accessibilityRole="button"
+          accessibilityLabel="New reminder"
           style={[styles.addBtn, { backgroundColor: c.primary }]}
         >
           <Plus size={20} color={c.primaryText} />
         </PressableScale>
       </View>
 
-      {!exactAlarms && items.some((r) => r.enabled) ? (
+      {!allowed && items.some((r) => r.enabled) ? (
+        <Pressable testID="reminders-blocked" onPress={allow} accessibilityRole="button"
+          style={[styles.summaryCard, { backgroundColor: c.card, borderColor: c.warning }]}>
+          <View style={[styles.summaryIcon, { backgroundColor: `${c.warning}1A` }]}>
+            <Bell size={18} color={c.warning} strokeWidth={1.8} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.summaryTitle, { color: c.text }]}>Notifications are off</Text>
+            <Text style={[styles.summarySub, { color: c.mutedText }]}>Your reminders can’t reach you until you allow them. Tap to turn them on.</Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      {allowed && !exactAlarms && items.some((r) => r.enabled) ? (
         <Pressable
           onPress={() => openExactAlarmSettings().catch(() => undefined)}
           accessibilityRole="button"
@@ -208,7 +245,7 @@ export default function RemindersScreen() {
                 {pausedCount > 0 ? `  ·  ${pausedCount} paused` : ''}
               </Text>
               <Text style={[styles.summarySub, { color: c.mutedText }]}>
-                {activeCount > 0
+                {activeCount > 0 && !allowed ? 'Waiting for notifications to be turned on' : activeCount > 0
                   ? 'Notifications scheduled for your habits'
                   : 'All reminders are paused'}
               </Text>
@@ -238,12 +275,13 @@ export default function RemindersScreen() {
                   </View>
                   <View style={styles.itemActions}>
                     <Switch
+                      accessibilityLabel={r.label}
                       value={r.enabled}
                       onValueChange={(v) => handleToggle(r, v)}
                       trackColor={{ false: c.switchTrack, true: c.primary }} ios_backgroundColor={c.switchTrack}
                       thumbColor="#fff"
                     />
-                    <Pressable onPress={() => handleDelete(r)} hitSlop={10}>
+                    <Pressable onPress={() => handleDelete(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Delete ${r.label}`}>
                       <Trash2 size={16} color={c.mutedText} />
                     </Pressable>
                   </View>
@@ -367,9 +405,15 @@ function ReminderEditor({
       const picked = days.length && days.length < 7 ? [...days].sort((a, b) => a - b) : undefined;
       schedule = { kind: 'daily', hour: time.getHours(), minute: time.getMinutes(), ...(picked ? { days: picked } : {}) };
     } else if (kind === 'times') {
+      const picked = times.map((d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+      const twice = picked.find((x, i) => picked.indexOf(x) !== i);
+      if (twice) {
+        setError(`${twice} is in the list twice. Change or remove one.`);
+        return;
+      }
       schedule = {
         kind: 'times',
-        times: times.map((d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`),
+        times: picked.sort(),
       };
     } else {
       if (endHour <= startHour) {
@@ -393,7 +437,13 @@ function ReminderEditor({
     setTimes((prev) => prev.map((d, i) => (i === idx ? next : d)));
   };
 
-  const addTimeSlot = () => setTimes((prev) => [...prev, buildDate(12, 0)]);
+  // An hour after the last one, or the next free hour: never a time that's already there.
+  const addTimeSlot = () => setTimes((prev) => {
+    const taken = new Set(prev.map((d) => d.getHours()));
+    let h = ((prev[prev.length - 1]?.getHours() ?? 11) + 1) % 24;
+    while (taken.has(h) && taken.size < 24) h = (h + 1) % 24;
+    return [...prev, buildDate(h, 0)];
+  });
   const removeTimeSlot = (idx: number) =>
     setTimes((prev) => prev.filter((_, i) => i !== idx));
 

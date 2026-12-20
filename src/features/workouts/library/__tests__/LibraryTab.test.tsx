@@ -8,6 +8,7 @@ import { cacheClear } from '@/src/lib/cache';
 jest.mock('@/src/hooks/useThemeColors', () => ({
   useThemeColors: () => require('@/src/theme/colors').colors.dark,
 }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/src/lib/api/exercises', () => ({ fetchExercises: jest.fn() }));
 jest.mock('@/src/lib/offline/catalogCache', () => ({ getCatalog: jest.fn(), syncCatalog: jest.fn() }));

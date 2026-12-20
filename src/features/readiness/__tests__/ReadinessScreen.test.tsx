@@ -5,6 +5,8 @@ import type { Readiness, ReadinessDriver } from '../readiness';
 
 const mockUse = jest.fn();
 jest.mock('../useReadiness', () => ({ useReadiness: () => mockUse() }));
+const mockHealth = { canConnect: false, show: false, label: 'Health Connect', connect: jest.fn(async () => true), dismiss: jest.fn() };
+jest.mock('../useConnectHealth', () => ({ useConnectHealth: () => mockHealth }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), replace: jest.fn(), canGoBack: () => true }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
@@ -52,5 +54,13 @@ describe('ReadinessScreen', () => {
     render(<ReadinessScreen />);
     expect(screen.getByText('NOT READY')).toBeOnTheScreen();
     expect(screen.getByText(/Connect a watch/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Connect Health Connect')).not.toBeOnTheScreen();
+
+    // Asked for a watch but gave no way to connect one (2026-12-20).
+    mockHealth.canConnect = true;
+    screen.rerender(<ReadinessScreen />);
+    expect(screen.getByLabelText('Connect Health Connect')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Hide this card')).not.toBeOnTheScreen();
+    mockHealth.canConnect = false;
   });
 });

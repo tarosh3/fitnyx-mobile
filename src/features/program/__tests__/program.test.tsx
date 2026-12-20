@@ -17,6 +17,7 @@ jest.mock('@/src/hooks/useThemeColors', () => ({ useThemeColors: () => require('
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/src/features/appConfig/store', () => ({ useFeatureFlag: () => true }));
 let mockPro = true;
+jest.mock('@/src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 jest.mock('@/src/features/pro/store', () => ({ useEntitlement: () => ({ isPro: mockPro, loaded: true, entitlement: null }) }));
 jest.mock('@/src/features/plan/data', () => ({ usePlan: () => ({ data: { schedule: { days_per_week: 4, session_min: 50 } } }) }));
 jest.mock('@/src/providers/WorkoutProvider', () => ({ useWorkout: () => ({ activeSession: null, setActiveSession: jest.fn() }) }));

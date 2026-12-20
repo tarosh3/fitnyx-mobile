@@ -73,8 +73,8 @@ jest.mock('@/src/features/recap/ui/RecapHomeCard', () => ({ RecapHomeCard: () =>
 jest.mock('@/src/features/program/AdaptiveProgramCard', () => ({ AdaptiveProgramCard: () => null }));
 jest.mock('@/src/features/appConfig/ui/AppNoticeCard', () => ({ AppNoticeCard: () => null }));
 jest.mock('@/src/features/readiness/ui/ReadinessCard', () => ({ ReadinessCard: () => null }));
-jest.mock('../components/ActivityHeatmap', () => ({
-  ActivityHeatmap: () => require('react').createElement(require('react-native').View, { testID: 'history-heatmap' }),
+jest.mock('../components/ActivityHistory', () => ({
+  ActivityHistory: () => require('react').createElement(require('react-native').View, { testID: 'history-heatmap' }),
 }));
 
 import { MobileHome } from '../MobileHome';

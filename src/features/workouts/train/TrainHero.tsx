@@ -80,11 +80,12 @@ export function TrainHero({ routines, trainedToday, program, firstVisit, restDay
   }
   if (trainedToday) {
     return (
-      <Hero recovered eyebrow="Today, accomplished" title={"Great work.\nRecovery counts."} subtitle="Take a breath. Come back stronger tomorrow.">
+      <Hero recovered eyebrow="Today, accomplished" title={"Great work.\nRecovery counts."} subtitle={program ? `Next up: ${program.dayName} · ${program.title}` : 'Take a breath. Come back stronger tomorrow.'}>
         <Pressable testID="hero-start-another" onPress={() => go()} disabled={busy} accessibilityRole="button"
           style={({ pressed }) => [styles.secondary, { borderColor: c.hero.line, backgroundColor: c.hero.line }, pressed && styles.pressed]}>
           {busy ? <ActivityIndicator color={c.hero.text} /> : <><Text style={[styles.primaryText, { color: c.hero.text }]}>Start another workout</Text><ArrowRight size={20} color={c.hero.accent} /></>}
         </Pressable>
+        {program ? quiet(`Do ${program.dayName} now`, () => go(program.planId, program.dayId)) : null}
       </Hero>
     );
   }

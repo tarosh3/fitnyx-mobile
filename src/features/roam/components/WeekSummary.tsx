@@ -25,5 +25,5 @@ export function WeekSummary({ week }: { week: ActivityWeek }) {
 const styles = StyleSheet.create({
   card: { borderRadius: 18, borderWidth: 1, padding: 12 },
   title: { fontSize: 12, fontFamily: type.weight.extrabold, letterSpacing: 1.2, marginLeft: 4 },
-  row: { flexDirection: 'row' },
+  row: { flexDirection: 'row', gap: 8 },
 });

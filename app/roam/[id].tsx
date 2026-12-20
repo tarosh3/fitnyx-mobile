@@ -167,9 +167,8 @@ export default function RoamDetailScreen() {
     );
   }
 
-  const date = new Date(activity.started_at).toLocaleString(undefined, {
-    weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-  });
+  const started = new Date(activity.started_at);
+  const date = `${started.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${started.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
     <Screen style={{ paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 20 }} scrollRef={scrollRef}>

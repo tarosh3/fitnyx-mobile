@@ -1,4 +1,5 @@
-import { RoamNotificationSync } from '@/src/features/roam/RoamNotificationSync';
+import { RoamIndicator } from '@/src/features/roam/RoamIndicator';
+import { RoamNotificationSync, RoamResume } from '@/src/features/roam/RoamNotificationSync';
 // Register notification background handler at module level
 import '@/src/lib/notificationBackgroundHandler';
 // Defines the Roam background-location task at startup (required by the OS).
@@ -234,6 +235,7 @@ function RootLayout() {
                 <View style={{ flex: 1 }}>
                   {/* First, so a screen with its own SystemBars (sign-in, recap) wins over it. */}
                   <ThemedSystemBars />
+                  <RoamResume />
                   <BlurTargetView ref={navBlurTarget} style={{ flex: 1 }}>
                     <ToastProvider>
                       <ThemedStack />
@@ -256,6 +258,7 @@ function RootLayout() {
                       <RoamNotificationSync />
                       <BottomNav blurTarget={navBlurTarget} />
                       <ActiveSessionIndicator />
+                      <RoamIndicator />
                       <AICoachChat />
                       {/* Last, so a forced update / maintenance screen covers everything. */}
                       <AppGate />

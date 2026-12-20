@@ -71,8 +71,8 @@ describe('reportTotals', () => {
 describe('dates', () => {
   it('formats local dates, times and weeks', () => {
     expect(longDate('2026-11-02')).toBe('Mon 2 Nov 2026');
-    expect(clockTime('2026-11-02T07:42:00')).toBe('7:42 am');
-    expect(clockTime('2026-11-02T00:05:00')).toBe('12:05 am');
+    expect(clockTime('2026-11-02T07:42:00')).toBe('7:42 AM');
+    expect(clockTime('2026-11-02T00:05:00')).toBe('12:05 AM');
     expect(clockTime('')).toBe('');
     expect(weekStart('2026-11-08')).toBe('2026-11-02');
     expect(weekLabel('2026-11-02')).toBe('2 – 8 Nov');
@@ -92,7 +92,7 @@ describe('timeline', () => {
     expect(byMonth(timeline(data)).map((m) => m.label)).toEqual(['Oct 2026']);
   });
   it('names a Roam like the app, or by its type when the time is unknown', () => {
-    expect(roamTitle(data.roams[0])).toBe('Morning Stride');
+    expect(roamTitle(data.roams[0])).toBe('Friday Morning Stride');
     expect(roamTitle({ ...data.roams[0], started_at: undefined })).toBe('Run');
     expect(roamTitle(data.roams[1])).toBe('Commute');
   });
@@ -124,7 +124,7 @@ describe('reportCsv', () => {
   });
   it('gives runs a pace and rides none', () => {
     const run = lines.find((l) => l.includes(',run,'))!;
-    expect(col(run, 'workout')).toBe('Morning Stride');
+    expect(col(run, 'workout')).toBe('Friday Morning Stride');
     expect(col(run, 'pace_per_km')).toBe('5:00');
     expect(col(run, 'duration')).toBe('0:25:00');
     expect(col(lines.find((l) => l.includes('Commute'))!, 'pace_per_km')).toBe('');
@@ -145,11 +145,11 @@ describe('reportHtml', () => {
   const html = reportHtml(data, t, range, { includeProfile: false, generatedAt: new Date(2026, 9, 15, 14, 15) });
   it('dates the report and every workout and Roam', () => {
     expect(html).toContain('Thu 1 Oct 2026 – Sat 31 Oct 2026');
-    expect(html).toContain('Generated Thu 15 Oct 2026, 2:15 pm');
-    expect(html).toContain('Fri 2 Oct · 7:42 am</span><b>Push');
-    expect(html).toContain('Fri 9 Oct · 6:50 am</span><b>Morning Stride');
+    expect(html).toContain('Generated Thu 15 Oct 2026, 2:15 PM');
+    expect(html).toContain('Fri 2 Oct · 7:42 AM</span><b>Push');
+    expect(html).toContain('Fri 9 Oct · 6:50 AM</span><b>Friday Morning Stride');
     expect(html).toContain('Week of 5 – 11 Oct');
-    expect(html.indexOf('Morning Stride</b>')).toBeLessThan(html.indexOf('Fri 9 Oct · 6:15 pm'));
+    expect(html.indexOf('Morning Stride</b>')).toBeLessThan(html.indexOf('Fri 9 Oct · 6:15 PM'));
   });
   it('lists records with their date and shows assistance', () => {
     expect(html).toMatch(/<h2>Records<\/h2>.*Fri 9 Oct<\/td><td class="b">Assisted Pull-up<\/td><td>7 <span class="m">−20 kg/s);

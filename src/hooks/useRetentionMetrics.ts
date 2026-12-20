@@ -6,6 +6,7 @@ import { getDayExercises, WorkoutPlanDay } from '@/src/lib/api/workoutPlans';
 import { getDashboard, DashboardSession, DashboardPlan, DashboardPlanDay } from '@/src/lib/api/dashboard';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { cacheDayExercises } from '@/src/lib/db';
+import { workoutXp } from '@/src/features/workouts/model';
 import { useWorkout } from '@/src/providers/WorkoutProvider';
 
 type MetricsPayload = Omit<RetentionMetrics, 'loading' | 'activeSession'>;
@@ -189,9 +190,7 @@ function calculateStats(sessions: DashboardSession[]) {
 
   sessions.forEach((session) => {
     if (session.status === 'completed') {
-      totalXp += 300;
-      if (session.total_duration_sec) totalXp += Math.round((session.total_duration_sec / 60) * 5);
-      if (session.total_volume_kg) totalXp += Math.round(session.total_volume_kg / 100);
+      totalXp += workoutXp(session.total_duration_sec || 0, session.total_volume_kg || 0, session.finished_at);
     }
 
     const date = new Date(session.finished_at || session.started_at);

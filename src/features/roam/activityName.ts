@@ -4,12 +4,19 @@ import type { ActivityType } from '@/src/features/roam/geo';
 /** Mirrors the backend's limit (activity_handler.go maxActivityNameLen). */
 export const MAX_ACTIVITY_NAME = 60;
 
-/** "Morning Stride", "Lunch Stride", "Evening Ride" — by local start hour. */
-export function defaultActivityName(type: ActivityType, startedAt: Date | string): string {
+/** "Morning Stride", "Lunch Stride", "Evening Ride" — by local start hour. Short, for share cards. */
+export function shortActivityName(type: ActivityType, startedAt: Date | string): string {
   const hour = new Date(startedAt).getHours();
   const part =
     hour >= 5 && hour < 11 ? 'Morning' : hour >= 11 && hour < 14 ? 'Lunch' : hour >= 14 && hour < 17 ? 'Afternoon' : hour >= 17 && hour < 21 ? 'Evening' : 'Night';
   return `${part} ${ACTIVITY_LABEL[type]}`;
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "Tuesday Morning Stride": the day tells Roams apart; a list of "Morning Stride" didn't. */
+export function defaultActivityName(type: ActivityType, startedAt: Date | string): string {
+  return `${WEEKDAYS[new Date(startedAt).getDay()]} ${shortActivityName(type, startedAt)}`;
 }
 
 /** The title to show: the user's name, else the default. */

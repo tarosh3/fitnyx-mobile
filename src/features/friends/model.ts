@@ -40,6 +40,12 @@ export function normalizeSearch(query: string): string {
   return USERNAME_FRAGMENT.test(q) ? q : '';
 }
 
+/** Friends whose name or username has `query` in it. Names of people who aren't friends are private, so they can't be searched. */
+export function friendsMatching<T extends Pick<FriendUser, 'name' | 'username'>>(friends: T[], query: string): T[] {
+  const q = query.trim().replace(/^@/, '').toLowerCase();
+  return q ? friends.filter((f) => f.username.toLowerCase().includes(q) || !!f.name?.toLowerCase().includes(q)) : friends;
+}
+
 /** A friend's name, else their @handle. */
 export function displayName(u: Pick<FriendUser, 'name' | 'username'>): string {
   return u.name?.trim() || `@${u.username}`;

@@ -136,6 +136,6 @@ export function formatGoal(kind: GoalKind, value: number, withUnit = true): stri
     const text = Number.isInteger(km) ? String(km) : km.toFixed(1);
     return withUnit ? `${text} km` : text;
   }
-  const text = Math.round(value).toLocaleString('en-IN');
+  const text = Math.round(value).toLocaleString('en-US');
   return withUnit ? `${text} ${kind === 'burn' ? 'kcal' : 'steps'}` : text;
 }

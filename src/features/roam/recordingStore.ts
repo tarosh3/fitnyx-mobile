@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ActivityType, RoamPoint } from '@/src/features/roam/geo';
+import { dropStaleStart, type ActivityType, type RoamPoint } from '@/src/features/roam/geo';
 
 // The in-progress Roam lives in AsyncStorage, not memory: the background
 // location task can run while the UI is gone (screen locked, app swiped away
@@ -183,7 +183,7 @@ export async function loadPoints(): Promise<RoamPoint[]> {
   const chunks = await Promise.all(
     Array.from({ length: meta.chunkCount }, (_, i) => readJson<RoamPoint[]>(KEYS.chunk(i))),
   );
-  return chunks.flatMap((c) => c ?? []);
+  return dropStaleStart(chunks.flatMap((c) => c ?? []));
 }
 
 export function pauseRecording(nowMs = Date.now()): Promise<RecordingMeta | null> {

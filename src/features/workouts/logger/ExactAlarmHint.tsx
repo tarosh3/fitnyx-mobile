@@ -5,7 +5,7 @@ import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { cacheKeys } from '@/src/lib/cache/keys';
-import { canScheduleExactAlarms, openExactAlarmSettings } from '@/src/lib/reminders';
+import { canScheduleExactAlarms, hasPermission, openExactAlarmSettings } from '@/src/lib/reminders';
 import { spacing, type } from '@/src/styles/tokens';
 
 /**
@@ -21,7 +21,8 @@ export function ExactAlarmHint() {
     if (Platform.OS !== 'android') return;
     let live = true;
     const check = async () => {
-      const needed = !(await canScheduleExactAlarms()) && !(await AsyncStorage.getItem(cacheKeys.exactAlarmHintClosed));
+      // Pointless while notifications are off: RestAlertHint asks for those first.
+      const needed = (await hasPermission()) && !(await canScheduleExactAlarms()) && !(await AsyncStorage.getItem(cacheKeys.exactAlarmHintClosed));
       if (live) setShow(needed);
     };
     check().catch(() => undefined);

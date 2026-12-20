@@ -1,24 +1,26 @@
 import { usePathname } from 'expo-router';
 import { CircleAlert, CircleCheck } from 'lucide-react-native';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Keyboard, Platform, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bottomNavClearance, isBottomNavRoute } from '@/src/components/navigation/bottomNavLayout';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { elevation, radii, spacing, type } from '@/src/styles/tokens';
 
 /** success / error add an icon; info (the default) is text only. */
 export type ToastTone = 'info' | 'success' | 'error';
-type Show = (message: string, tone?: ToastTone) => void;
+/** One button on the toast, e.g. Undo. It stays longer then. */
+export interface ToastAction { label: string; onPress: () => void }
+type Show = (message: string, tone?: ToastTone, action?: ToastAction) => void;
 
 const ToastContext = createContext<Show>(() => undefined);
 const LiftContext = createContext<(px: number) => void>(() => undefined);
 let showGlobal: Show | null = null;
 
 /** For code outside the provider (the root back handler). Does nothing before it mounts. */
-export const showToast: Show = (message, tone) => showGlobal?.(message, tone);
+export const showToast: Show = (message, tone, action) => showGlobal?.(message, tone, action);
 
 // Clears a screen's own bottom action bar (workouts Chrome `BottomBar`: 56 + paddings).
 const ACTION_BAR_CLEARANCE = 56 + spacing.md * 2 + spacing.md;
@@ -33,8 +35,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   // The active-workout mini-player floats above the dock; stay above it too.
-  const playerInset = useWorkoutOverlayInset();
-  const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
+  const playerInset = useOverlayInset();
+  const [toast, setToast] = useState<{ message: string; tone: ToastTone; action?: ToastAction } | null>(null);
   const [keyboard, setKeyboard] = useState(0);
   // Height of a floating bar taller than the usual action bar (the logger's
   // RestBar), measured from the safe-area bottom; 0 when none is shown.
@@ -49,14 +51,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  const show = useCallback<Show>((message, tone = 'info') => {
-    setToast({ message, tone });
+  const show = useCallback<Show>((message, tone = 'info', action) => {
+    setToast({ message, tone, action });
     AccessibilityInfo.announceForAccessibility?.(message);
     Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       Animated.timing(anim, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => setToast(null));
-    }, tone === 'error' ? 3600 : 2600);
+    }, action ? 5000 : tone === 'error' ? 3600 : 2600);
   }, [anim]);
 
   useEffect(() => {
@@ -78,13 +80,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={show}>
       <LiftContext.Provider value={setLift}>{children}</LiftContext.Provider>
       {toast ? (
-        <Animated.View pointerEvents="none" accessibilityLiveRegion="polite"
+        <Animated.View pointerEvents={toast.action ? 'box-none' : 'none'} accessibilityLiveRegion="polite"
           style={[styles.toast, elevation.md, {
             bottom, backgroundColor: c.card, borderColor: c.border, opacity: anim,
             transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
           }]}>
           {Icon ? <Icon size={20} color={iconColor} /> : null}
           <Text style={[styles.text, { color: c.text }]}>{toast.message}</Text>
+          {toast.action ? (
+            <Pressable testID="toast-action" onPress={() => { const a = toast.action; setToast(null); a?.onPress(); }} accessibilityRole="button" hitSlop={12}>
+              <Text style={[styles.text, { color: c.accent }]}>{toast.action.label}</Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
       ) : null}
     </ToastContext.Provider>

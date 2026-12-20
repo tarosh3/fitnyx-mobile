@@ -100,6 +100,7 @@ export function TrainTab({ userId, onSeeHistory }: { userId: string; onSeeHistor
           <Challenges
             monthWorkouts={sessions.filter((s) => s.workout_date.startsWith(month) && s.status === 'completed').length}
             streakWeeks={streak?.current_weeks ?? 0}
+            bestStreakWeeks={streak?.best_weeks}
             level={metrics.level}
             levelProgress={metrics.levelProgress}
             xpToNext={Math.max(0, metrics.nextLevelXp - metrics.xp)}

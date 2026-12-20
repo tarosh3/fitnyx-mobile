@@ -5,11 +5,13 @@
 //  - daily   : fires once per day at hour:minute (notifee DAILY repeat), or
 //              only on `days` (0 = Sunday … 6, one WEEKLY repeat per day)
 //  - times   : array of HH:MM (one daily-repeat per entry)
-//  - interval: every N minutes between startHour and endHour. We schedule
-//              the next 24h of one-shot triggers (capped at MAX_INTERVAL_SLOTS)
-//              and rebuild on app open / reminder edit.
+//  - interval: every N minutes between startHour and endHour: one DAILY repeat
+//              per time of day, so it never runs dry. (One-shot triggers for the
+//              next 30 slots used to stop the reminder unless the app was opened.)
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { REMINDERS_KEY } from '@/src/lib/reminderKeys';
 import notifee, {
   AlarmType,
   AndroidImportance,
@@ -44,9 +46,13 @@ export interface Reminder {
   createdAt: string;
 }
 
-const STORAGE_KEY = 'fitnyx:reminders:v1';
+const STORAGE_KEY = REMINDERS_KEY;
 const CHANNEL_ID = 'fitnyx-reminders';
-const MAX_INTERVAL_SLOTS = 30;
+/** iOS keeps at most 64 pending notifications for an app; leave room for other reminders. */
+const MAX_INTERVAL_SLOTS = Platform.OS === 'ios' ? 48 : 100;
+/** A Roam holds reminders back for this long (a joke over the map is no help mid-run). */
+const QUIET_MS = 3 * 60 * 60 * 1000;
+let quietUntil = 0;
 
 function uid(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -70,7 +76,8 @@ export async function ensurePermission(): Promise<boolean> {
   );
 }
 
-async function hasPermission(): Promise<boolean> {
+/** Whether reminders can be shown at all (the system switch), without asking. */
+export async function hasPermission(): Promise<boolean> {
   const settings = await notifee.getNotificationSettings();
   return (
     settings.authorizationStatus === AuthorizationStatus.AUTHORIZED ||
@@ -248,17 +255,18 @@ export async function scheduleReminder(r: Reminder, opts: { prompt?: boolean } =
   const granted = opts.prompt ? await ensurePermission() : await hasPermission();
   if (!granted) return;
   const exact = await canScheduleExactAlarms();
+  const from = new Date(Math.max(Date.now(), quietUntil));
 
   if (r.schedule.kind === 'daily') {
     const { hour, minute, days } = r.schedule;
     if (days?.length) {
       for (const day of days) {
-        const fire = nextWeekdayOccurrence(day, hour, minute);
+        const fire = nextWeekdayOccurrence(day, hour, minute, from);
         await scheduleSingle(r.id, `w${day}`, buildTimestampTrigger(fire.getTime(), exact, RepeatFrequency.WEEKLY), notifBody(r));
       }
       return;
     }
-    const fire = nextOccurrence(hour, minute);
+    const fire = nextOccurrence(hour, minute, from);
     await scheduleSingle(r.id, 'd0', buildTimestampTrigger(fire.getTime(), exact, RepeatFrequency.DAILY), notifBody(r));
     return;
   }
@@ -269,7 +277,7 @@ export async function scheduleReminder(r: Reminder, opts: { prompt?: boolean } =
       const h = Number(hStr);
       const m = Number(mStr);
       if (!Number.isFinite(h) || !Number.isFinite(m)) continue;
-      const fire = nextOccurrence(h, m);
+      const fire = nextOccurrence(h, m, from);
       await scheduleSingle(
         r.id,
         `t${i}`,
@@ -283,33 +291,29 @@ export async function scheduleReminder(r: Reminder, opts: { prompt?: boolean } =
   // interval — every slot gets a fresh random message so back-to-back pings vary.
   const { minutes, startHour, endHour } = r.schedule;
   if (minutes <= 0) return;
-  const slots = computeIntervalSlots(minutes, startHour, endHour, MAX_INTERVAL_SLOTS);
+  const slots = intervalTimes(minutes, startHour, endHour);
   for (let i = 0; i < slots.length; i++) {
-    await scheduleSingle(r.id, `i${i}`, buildTimestampTrigger(slots[i], exact), notifBody(r));
+    const fire = nextOccurrence(slots[i].hour, slots[i].minute, from);
+    await scheduleSingle(r.id, `i${i}`, buildTimestampTrigger(fire.getTime(), exact, RepeatFrequency.DAILY), notifBody(r));
   }
 }
 
-function computeIntervalSlots(
-  minutes: number,
-  startHour: number,
-  endHour: number,
-  cap: number
-): number[] {
-  const now = new Date();
-  const slots: number[] = [];
-  const stepMs = minutes * 60 * 1000;
-  // Walk forward up to 48h
-  for (let dayOffset = 0; dayOffset < 2 && slots.length < cap; dayOffset++) {
-    const dayStart = new Date(now);
-    dayStart.setDate(dayStart.getDate() + dayOffset);
-    dayStart.setHours(startHour, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setHours(endHour, 0, 0, 0);
-    for (let t = dayStart.getTime(); t <= dayEnd.getTime() && slots.length < cap; t += stepMs) {
-      if (t > now.getTime()) slots.push(t);
-    }
+/**
+ * The times of day an interval reminder fires. Never more than the phone can
+ * hold: a very short interval is spread out evenly instead of cut off.
+ */
+export function intervalTimes(minutes: number, startHour: number, endHour: number, cap = MAX_INTERVAL_SLOTS): { hour: number; minute: number }[] {
+  const start = startHour * 60;
+  const end = Math.min(endHour * 60, 24 * 60 - 1);
+  if (minutes <= 0 || end < start) return [];
+  const count = Math.floor((end - start) / minutes) + 1;
+  const every = Math.max(1, Math.ceil(count / cap));
+  const out: { hour: number; minute: number }[] = [];
+  for (let i = 0; i < count; i += every) {
+    const t = start + i * minutes;
+    out.push({ hour: Math.floor(t / 60), minute: t % 60 });
   }
-  return slots;
+  return out;
 }
 
 // Full wipe for sign-out / account deletion: cancel every scheduled trigger
@@ -342,7 +346,20 @@ export async function sendTestNotification(r: Reminder): Promise<boolean> {
   return true;
 }
 
-export async function rescheduleAll(): Promise<void> {
+/** Holds reminders back while a Roam runs, and brings them back when it ends. */
+export function quietReminders(on: boolean): Promise<void> {
+  quietUntil = on ? Date.now() + QUIET_MS : 0;
+  return rescheduleAll();
+}
+
+let rescheduling: Promise<void> = Promise.resolve();
+/** One at a time: two overlapping rebuilds could cancel each other's triggers. */
+export function rescheduleAll(): Promise<void> {
+  rescheduling = rescheduling.catch(() => undefined).then(rebuildAll);
+  return rescheduling;
+}
+
+async function rebuildAll(): Promise<void> {
   const items = await listReminders();
   if (items.length === 0) return;
   if (!(await hasPermission())) return;

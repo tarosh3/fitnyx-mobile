@@ -127,9 +127,13 @@ export function searchExercises(catalog: Exercise[], rawQuery: string): Exercise
     }
     if (!allMatched) continue;
     if (f.title.includes(q)) total += 150; // whole-phrase bonus
+    if (f.title === q) total += 100;
     scored.push({ ex, score: total });
   }
 
-  scored.sort((a, b) => b.score - a.score || (a.ex.title ?? '').localeCompare(b.ex.title ?? ''));
+  // Same score: the plainest name first, so "squat" opens on Squat and Front Squat, not
+  // on "Band Split Squat Over Band".
+  const words = (s: { ex: Exercise }) => (s.ex.title ?? '').split(/\s+/).length;
+  scored.sort((a, b) => b.score - a.score || words(a) - words(b) || (a.ex.title ?? '').localeCompare(b.ex.title ?? ''));
   return scored.map((s) => s.ex);
 }

@@ -12,6 +12,7 @@ import {
   sendThreadMessage,
 } from '@/src/lib/api/agent';
 import { isAuthError } from '@/src/lib/api';
+import { getLanguage } from '@/src/lib/prefs';
 import { useAuth } from '@/src/providers/AuthProvider';
 
 export type AICoachMessage = {
@@ -231,7 +232,7 @@ export function AICoachProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
 
     try {
-      const response = await sendThreadMessage(targetThreadId, text);
+      const response = await sendThreadMessage(targetThreadId, text, await getLanguage());
       const assistantMessage: AICoachMessage = {
         role: 'assistant',
         content: response.response,

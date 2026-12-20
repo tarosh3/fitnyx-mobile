@@ -28,6 +28,7 @@ export const cacheKeys = {
   todayWorkout: (userId: string, date: string) => `workouts:today:${userId}:${date}`,
   todayRun: 'workouts:today-run',
   sessionSupersets: 'workouts:session-supersets',
+  sessionRows: 'workouts:session-rows',
   workoutLiveActivity: 'workouts:live-activity',
   /** Set once the rest alert has asked for notification permission. */
   restAlertAsked: 'workouts:rest-alert-asked',
@@ -50,6 +51,8 @@ export const cacheKeys = {
   plan: (userId: string) => `plan:${userId}`,
   planIntroDismissed: (userId: string) => `plan:intro-dismissed:${userId}`,
   // Free / Pro (GET /me/entitlement): no expiry, so an offline Pro user stays Pro.
+  // What backup.ts last sent or read (water, reminders, units); cleared by sign-out, so the next sign-in restores.
+  backupState: (userId: string) => `backup:state:${userId}`,
   entitlement: (userId: string) => `entitlement:${userId}`,
   // Referrals + Sparks (GET /referrals).
   referrals: (userId: string) => `referrals:${userId}`,

@@ -2,15 +2,15 @@ import { Illustration } from '@/src/components/art/Illustration';
 import { ContentSkeleton } from '@/src/components/ui/ContentSkeleton';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, FileText, History } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useWorkoutHistory } from '@/src/features/workouts/hooks';
+import { useOlderWorkouts, useWorkoutHistory } from '@/src/features/workouts/hooks';
 import { fmtKm, fmtVolume, plural } from '@/src/features/workouts/model';
 import { RecentRow } from '@/src/features/workouts/train/TrainSections';
 import { weekKeys } from '@/src/features/workouts/train/WeekCard';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { localDateKey, type HistorySession } from '@/src/lib/api/workoutSessions';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
@@ -27,7 +27,7 @@ export function sessionDetail(s: HistorySession): string {
   return s.total_volume_kg > 0 ? `${fmtVolume(s.total_volume_kg)} kg lifted` : plural(s.total_sets, 'set');
 }
 
-function MonthCalendar({ sessions }: { sessions: HistorySession[] }) {
+function MonthCalendar({ sessions, onOlder }: { sessions: HistorySession[]; /** The month shown goes back past what's loaded. */ onOlder?: () => void }) {
   const c = useThemeColors();
   const router = useRouter();
   const [offset, setOffset] = useState(0);
@@ -40,6 +40,8 @@ function MonthCalendar({ sessions }: { sessions: HistorySession[] }) {
   sessions.forEach((s) => { if (!byDay.has(s.workout_date)) byDay.set(s.workout_date, s); });
   const monthKey = localDateKey(first).slice(0, 7);
   const count = sessions.filter((s) => s.workout_date.startsWith(monthKey)).length;
+  const short = !!onOlder && !!sessions.length && sessions[sessions.length - 1].workout_date >= `${monthKey}-01`;
+  useEffect(() => { if (short) onOlder?.(); }, [short, sessions.length]);
 
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -49,7 +51,7 @@ function MonthCalendar({ sessions }: { sessions: HistorySession[] }) {
         </Pressable>
         <View style={styles.calTitle}>
           <Text style={[styles.monthName, { color: c.text }]}>{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</Text>
-          <Text style={[styles.meta, { color: c.mutedText }]}>{plural(count, 'workout')}</Text>
+          <Text style={[styles.meta, { color: c.mutedText }]}>{short ? 'Loading…' : plural(count, 'workout')}</Text>
         </View>
         <Pressable onPress={() => setOffset(Math.min(0, offset + 1))} disabled={offset === 0} accessibilityRole="button"
           accessibilityLabel="Next month" style={[styles.arrow, offset === 0 && { opacity: 0.3 }]}>
@@ -85,19 +87,25 @@ function MonthCalendar({ sessions }: { sessions: HistorySession[] }) {
 type Item = { kind: 'head'; title: string } | { kind: 'row'; s: HistorySession; first: boolean; last: boolean };
 
 export function HistoryTab({ header }: { header: React.ReactElement }) {
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const c = useThemeColors();
   const router = useRouter();
   const history = useWorkoutHistory();
   const [filter, setFilter] = useState<Filter>('all');
-  const sessions = history.data ?? [];
+  const { list: sessions, hasMore, loadMore, loadingMore, moreFailed } = useOlderWorkouts(history.data);
 
   const items = useMemo<Item[]>(() => {
     const week = weekKeys();
     const lastWeek = weekKeys(new Date(Date.now() - 7 * 86400000));
     const shown = sessions.filter((s) => filter === 'all' || (filter === 'cardio') === isCardioSession(s));
-    const groups: [string, HistorySession[]][] = [['This week', []], ['Last week', []], ['Earlier', []]];
-    shown.forEach((s) => groups[week.includes(s.workout_date) ? 0 : lastWeek.includes(s.workout_date) ? 1 : 2][1].push(s));
+    const groups: [string, HistorySession[]][] = [['This week', []], ['Last week', []]];
+    shown.forEach((s) => {
+      if (week.includes(s.workout_date)) return groups[0][1].push(s);
+      if (lastWeek.includes(s.workout_date)) return groups[1][1].push(s);
+      const month = new Date(`${s.workout_date}T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      if (groups[groups.length - 1][0] !== month) groups.push([month, []]);
+      groups[groups.length - 1][1].push(s);
+    });
     const out: Item[] = [];
     groups.forEach(([title, list]) => {
       if (!list.length) return;
@@ -122,7 +130,7 @@ export function HistoryTab({ header }: { header: React.ReactElement }) {
       </Pressable>
       {sessions.length ? (
         <>
-          <View style={styles.gapTop}><MonthCalendar sessions={sessions} /></View>
+          <View style={styles.gapTop}><MonthCalendar sessions={sessions} onOlder={hasMore && !moreFailed ? loadMore : undefined} /></View>
           <View style={styles.filters}>
             {(['all', 'strength', 'cardio'] as Filter[]).map((f) => (
               <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: filter === f }}
@@ -148,6 +156,15 @@ export function HistoryTab({ header }: { header: React.ReactElement }) {
           <Text style={[styles.meta, { color: c.mutedText, textAlign: 'center' }]}>Finished workouts show up here, with every set you did.</Text>
         </View>
       )}
+      onEndReached={() => { if (hasMore && !moreFailed) loadMore(); }}
+      onEndReachedThreshold={0.6}
+      ListFooterComponent={hasMore && sessions.length ? (
+        <Pressable testID="history-older" onPress={loadMore} disabled={loadingMore} accessibilityRole="button" style={styles.older}>
+          {loadingMore ? <ActivityIndicator color={c.primary} /> : (
+            <Text style={[styles.olderText, { color: c.accent }]}>{moreFailed ? 'Couldn’t load older workouts. Try again' : 'Show older workouts'}</Text>
+          )}
+        </Pressable>
+      ) : null}
       renderItem={({ item }) => item.kind === 'head' ? (
         <Text style={[styles.groupTitle, { color: c.text }]}>{item.title}</Text>
       ) : (
@@ -194,6 +211,8 @@ const styles = StyleSheet.create({
   rowFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl },
   rowLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radii.xl, borderBottomRightRadius: radii.xl },
   empty: { alignItems: 'center', gap: spacing.md, paddingTop: spacing['3xl'], paddingHorizontal: spacing.lg },
+  older: { minHeight: 56, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
+  olderText: { fontFamily: type.weight.semibold, fontSize: 15 },
   emptyIcon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontFamily: type.weight.bold, fontSize: 18 },
 });

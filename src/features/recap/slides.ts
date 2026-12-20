@@ -32,8 +32,8 @@ const TIME_LINE: Record<TimeOfDay, string> = {
 const MARATHON_M = 42195;
 const EVEREST_M = 8849;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
-export const num = (n: number) => Math.round(n).toLocaleString('en-IN');
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+export const num = (n: number) => Math.round(n).toLocaleString('en-US');
 
 /** 1234 m → "1.2", 12345 → "12.3", 123456 → "123". */
 export function km(m: number): string {

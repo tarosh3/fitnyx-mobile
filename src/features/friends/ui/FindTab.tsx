@@ -26,7 +26,9 @@ export function FindTab({ onChange }: { onChange: (change: FriendChange, user: F
   };
 
   const empty = !search.query
-    ? 'Search by username to add friends.'
+    ? text.trim()
+      ? 'Usernames have only letters, numbers, dots and underscores. Ask your friend for theirs: names stay private until you’re friends.'
+      : 'Ask your friend for their username, or share yours. Names stay private until you’re friends, so they can’t be searched.'
     : search.error ?? (search.loading ? null : `No one found for “${search.query}”.`);
 
   return (

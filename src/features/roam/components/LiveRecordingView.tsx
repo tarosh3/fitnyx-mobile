@@ -1,6 +1,6 @@
 import { Pause, Play, Square } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { type } from '@/src/styles/tokens';
 
 import { addActivity } from '@/src/features/goals/model';
@@ -21,7 +21,11 @@ interface Props {
   onFinish: () => void;
 }
 
-/** The live screen: map following you, big distance, time, speed, controls. */
+/**
+ * The live screen: map following you, big distance, time, speed, controls.
+ * Pause and Finish are pinned; everything above them scrolls when the phone is
+ * too short for it (goals + a race card used to push Finish off the screen).
+ */
 export function LiveRecordingView({ recording, onFinish }: Props) {
   const palette = useThemeColors();
   const { meta, stats, elapsedMs } = recording;
@@ -59,6 +63,7 @@ export function LiveRecordingView({ recording, onFinish }: Props) {
 
   return (
     <View style={styles.wrap}>
+      <ScrollView testID="live-scroll" style={styles.scroll} contentContainerStyle={styles.content} nestedScrollEnabled showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>
       <RouteMap live route={stats?.route ?? NO_ROUTE} vehicleRanges={stats?.vehicleRanges} ghost={race?.map} style={styles.map} />
       {ghost && race ? <GhostLiveCard ghost={ghost} state={race.state} /> : null}
 
@@ -67,13 +72,6 @@ export function LiveRecordingView({ recording, onFinish }: Props) {
       ) : null}
       {paused ? (
         <Text style={[styles.paused, { color: palette.warning }]}>PAUSED — distance isn't recorded</Text>
-      ) : null}
-
-      {tracker?.goals.length ? (
-        <View style={[styles.goals, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.goalsLabel, { color: palette.mutedText }]}>TODAY’S GOALS</Text>
-          <GoalRingsRow goals={tracker.goals} day={addActivity(tracker.before, roam)} size={56} />
-        </View>
       ) : null}
 
       <View style={[styles.panel, { backgroundColor: palette.card, borderColor: palette.border }]}>
@@ -85,11 +83,19 @@ export function LiveRecordingView({ recording, onFinish }: Props) {
         </View>
         {showSteps || showKcal ? (
           <View style={styles.row}>
-            {showSteps ? <StatTile label="Steps" value={roam.steps.toLocaleString('en-IN')} /> : null}
+            {showSteps ? <StatTile label="Steps" value={roam.steps.toLocaleString('en-US')} /> : null}
             {showKcal ? <StatTile label="Calories" value={`${roam.kcal} kcal`} /> : null}
           </View>
         ) : null}
       </View>
+
+      {tracker?.goals.length ? (
+        <View style={[styles.goals, { backgroundColor: palette.card, borderColor: palette.border }]}>
+          <Text style={[styles.goalsLabel, { color: palette.mutedText }]}>TODAY’S GOALS</Text>
+          <GoalRingsRow goals={tracker.goals} day={addActivity(tracker.before, roam)} size={56} />
+        </View>
+      ) : null}
+      </ScrollView>
 
       <View style={styles.controls}>
         <Pressable
@@ -117,7 +123,10 @@ const NO_ROUTE: [number, number][] = []; // stable, so the memoized map doesn't 
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, gap: 12 },
-  map: { flex: 1, minHeight: 220 },
+  scroll: { flex: 1 },
+  // Fills the screen, or grows past it and scrolls.
+  content: { flexGrow: 1, gap: 12 },
+  map: { flexGrow: 1, flexShrink: 0, flexBasis: 190, minHeight: 190 },
   paused: { textAlign: 'center', fontSize: 12, fontFamily: type.weight.extrabold, letterSpacing: 1 },
   panel: { borderRadius: 18, borderWidth: 1, paddingVertical: 8 },
   goals: { borderRadius: 18, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 8, gap: 8 },

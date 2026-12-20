@@ -1,10 +1,10 @@
 import { Platform } from 'react-native';
-import { ensurePermission } from '@/src/lib/reminders';
+import { ensurePermission, quietReminders } from '@/src/lib/reminders';
 import { drainRoamControls, syncRoamNotification, subscribeRoamControls } from './notifications';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { computeStats, type ActivityType, type RoamPoint, type RoamStats } from '@/src/features/roam/geo';
+import { computeStats, dropStaleStart, type ActivityType, type RoamPoint, type RoamStats } from '@/src/features/roam/geo';
 import {
   activeElapsedMs,
   clearRecording,
@@ -70,7 +70,7 @@ export function useRoamRecording(): RoamRecording {
     const native = subscribeRoamControls(() => { void reload(false); });
     const unsubscribe = subscribe((added, m) => {
       setMeta({ ...m });
-      if (added.length) setPoints((prev) => prev.concat(added));
+      if (added.length) setPoints((prev) => dropStaleStart(prev.concat(added)));
     });
     // Fixes may have been stored by a background run of the task with no UI
     // attached — re-read everything when the app comes back.
@@ -109,6 +109,7 @@ export function useRoamRecording(): RoamRecording {
     try {
       await startLocationUpdates(type);
       await syncRoamNotification(true);
+      void quietReminders(true).catch(() => undefined);
     } catch (error) {
       await clearRecording();
       setMeta(null);
@@ -137,6 +138,7 @@ export function useRoamRecording(): RoamRecording {
     await stopLocationUpdates();
     await drainRoamControls();
     const m = await finishRecording();
+    void quietReminders(false).catch(() => undefined);
     await syncRoamNotification(true);
     if (!m) return null;
     setMeta(m);
@@ -148,6 +150,7 @@ export function useRoamRecording(): RoamRecording {
   const discard = useCallback(async () => {
     await stopLocationUpdates();
     await clearRecording();
+    void quietReminders(false).catch(() => undefined);
     await syncRoamNotification(true);
     setMeta(null);
     setPoints([]);

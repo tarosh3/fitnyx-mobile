@@ -46,11 +46,24 @@ it('rejects an empty or out-of-range height', () => {
 it('edits feet / inches by the inch and saves cm', () => {
   const { screen, onNext } = setup(175); // 68.9 in → 5'9"
   fireEvent.press(screen.getByText('ft / in'));
-  expect(screen.getByTestId('height-value')).toHaveTextContent('5\'9"');
+  const shown = () => [screen.getByTestId('height-feet').props.value, screen.getByTestId('height-inches').props.value];
+  expect(shown()).toEqual(['5', '9']);
   fireEvent.press(screen.getByLabelText('Increase by 1 inch'));
-  expect(screen.getByTestId('height-value')).toHaveTextContent('5\'10"');
+  expect(shown()).toEqual(['5', '10']);
   fireEvent.press(screen.getByText('Continue'));
   expect(onNext).toHaveBeenCalledWith({ height_cm: 178 });
+});
+
+it('takes typed feet and inches, and refuses 12 inches', () => {
+  const { screen, onNext } = setup();
+  fireEvent.press(screen.getByText('ft / in'));
+  fireEvent.changeText(screen.getByTestId('height-feet'), '6');
+  fireEvent.changeText(screen.getByTestId('height-inches'), '12');
+  fireEvent.press(screen.getByText('Continue'));
+  expect(onNext).not.toHaveBeenCalled();
+  fireEvent.changeText(screen.getByTestId('height-inches'), '1');
+  fireEvent.press(screen.getByText('Continue'));
+  expect(onNext).toHaveBeenCalledWith({ height_cm: 185 });
 });
 
 it('picks a height by sliding the ruler', () => {

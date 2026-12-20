@@ -70,7 +70,10 @@ export function RecordingSummaryView({
               testID="roam-name"
               accessibilityLabel="Roam name"
               value={name}
-              onChangeText={onNameChange}
+              onChangeText={(v) => onNameChange(v.replace(/\n/g, ' '))}
+              // Wraps: on one line a long name showed its end, with the first letters cut off.
+              multiline
+              submitBehavior="blurAndSubmit"
               placeholder={defaultName}
               placeholderTextColor={palette.mutedText}
               maxLength={MAX_ACTIVITY_NAME}
