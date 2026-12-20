@@ -19,7 +19,8 @@
 //   shipped like that and sent no crash reports.
 // - SENTRY_AUTH_TOKEN, to upload source maps. EAS keeps its copy secret, so on a
 //   Mac it comes from the Keychain (or the shell):
-//   security add-generic-password -U -a fitnyx -s fitnyx-sentry-auth-token -w
+//   security add-generic-password -U -a fitnyx -s fitnyx-sentry-auth-token -w "$(pbpaste)"
+//   (copy the token first; the prompt of a bare -w cuts it off at 128 characters)
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -65,8 +66,8 @@ const sentryToken = process.env.SENTRY_AUTH_TOKEN
 if (!sentryToken && !noSourcemaps && !dryRun) {
   console.error([
     'No Sentry token: crash reports for this update would be unreadable. Nothing published.',
-    'Save one in the Keychain (it asks for the token and keeps it hidden):',
-    '  security add-generic-password -U -a fitnyx -s fitnyx-sentry-auth-token -w',
+    'Copy an organization token from Sentry, then save it in the Keychain:',
+    '  security add-generic-password -U -a fitnyx -s fitnyx-sentry-auth-token -w "$(pbpaste)"',
     'Or publish without source maps: add --no-sourcemaps',
   ].join('\n'));
   process.exit(1);
