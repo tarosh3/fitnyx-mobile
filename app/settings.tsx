@@ -1,4 +1,5 @@
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
 import {
   Activity,
@@ -45,6 +46,7 @@ import { SettingRow } from '@/src/components/ui/SettingRow';
 import { ProSettingsSection } from '@/src/features/pro/ProSettingsSection';
 import { useOfflineAware } from '@/src/hooks/useOfflineAware';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
+import { useFeatureFlag } from '@/src/features/appConfig/store';
 import { formatHeight, formatWeight, useHealthSync, useHeightUnit, useLanguage, useVideoDownloads, useWeightUnit } from '@/src/lib/prefs';
 import { clearVideoCache, prefetchWorkoutMedia, videoCacheBytes } from '@/src/lib/offline';
 import { healthBackend } from '@/src/lib/health';
@@ -174,12 +176,10 @@ export default function SettingsScreen() {
     }
   };
 
+  // The store page doesn't exist yet: switch the `rate_app` flag on (admin, App Config) once it's live.
+  const canRate = useFeatureFlag('rate_app') && Platform.OS === 'android';
   const handleRate = () => {
-    const url =
-      Platform.OS === 'ios'
-        ? 'itms-apps://itunes.apple.com/app/idYOUR_APP_ID?action=write-review'
-        : 'market://details?id=com.fitnyx.app';
-    Linking.openURL(url).catch(() => toast('Couldn’t open the store', 'error'));
+    Linking.openURL('market://details?id=com.fitnyx.app').catch(() => toast('Couldn’t open the store', 'error'));
   };
 
   const handleContact = () => {
@@ -202,6 +202,9 @@ export default function SettingsScreen() {
       {/* Header */}
       <View style={styles.headerRow}>
         <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={8}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
         >
@@ -307,14 +310,16 @@ export default function SettingsScreen() {
         />
         <SettingRow
           icon={<Ruler size={20} color={c.accent} strokeWidth={1.8} />}
-          label="Units of Measurement"
+          label="Units"
+          description="For your body weight and height"
           value={unitSummary}
           onPress={() => setUnitsOpen(true)}
           showChevron
         />
         <SettingRow
           icon={<Globe size={20} color={c.accent} strokeWidth={1.8} />}
-          label="Language"
+          label="Filo’s language"
+          description="The language your coach replies in"
           value={LANG_LABEL[language]}
           onPress={() => setLangOpen(true)}
           showChevron
@@ -379,12 +384,14 @@ export default function SettingsScreen() {
           onPress={handleContact}
           showChevron
         />
-        <SettingRow
-          icon={<Star size={20} color={c.accent} strokeWidth={1.8} />}
-          label="Rate the App"
-          onPress={handleRate}
-          showChevron
-        />
+        {canRate ? (
+          <SettingRow
+            icon={<Star size={20} color={c.accent} strokeWidth={1.8} />}
+            label="Rate the App"
+            onPress={handleRate}
+            showChevron
+          />
+        ) : null}
         <SettingRow
           icon={<Share2 size={20} color={c.accent} strokeWidth={1.8} />}
           label="Share FitNyx"
@@ -441,14 +448,14 @@ export default function SettingsScreen() {
           style={styles.footerLogo}
           resizeMode="contain"
         />
-        <Text style={[styles.versionText, { color: c.mutedText }]}>v1.0.0 — FITNYX</Text>
+        <Text style={[styles.versionText, { color: c.mutedText }]}>v{Application.nativeApplicationVersion ?? '1.0.0'} — FITNYX</Text>
       </View>
 
       {/* Units sheet */}
       <PickerSheet visible={unitsOpen} onClose={() => setUnitsOpen(false)} title="Units">
         <View style={{ gap: spacing.lg }}>
           <View style={{ gap: spacing.sm }}>
-            <Text style={[styles.eyebrow, { color: c.mutedText }]}>WEIGHT</Text>
+            <Text style={[styles.eyebrow, { color: c.mutedText }]}>BODY WEIGHT</Text>
             <SegmentedControl
               options={[
                 { label: 'Kilograms', value: 'kg' },
@@ -458,7 +465,7 @@ export default function SettingsScreen() {
               onChange={setWeightUnit}
             />
             <Text style={[styles.helper, { color: c.mutedText }]}>
-              Preview: {formatWeight(74, weightUnit)}
+              Preview: {formatWeight(74, weightUnit)}. Weights you lift are always in kg.
             </Text>
           </View>
 
@@ -480,7 +487,7 @@ export default function SettingsScreen() {
       </PickerSheet>
 
       {/* Language sheet */}
-      <PickerSheet visible={langOpen} onClose={() => setLangOpen(false)} title="Language">
+      <PickerSheet visible={langOpen} onClose={() => setLangOpen(false)} title="Filo’s language">
         <View style={{ gap: spacing.sm }}>
           {(['en', 'hi', 'hi_en'] as const).map((code) => (
             <Pressable
@@ -503,6 +510,9 @@ export default function SettingsScreen() {
               ) : null}
             </Pressable>
           ))}
+          <Text style={[styles.helper, { color: c.mutedText }]}>
+            In English, Filo answers in whatever language you write. The app’s own text is in English.
+          </Text>
         </View>
       </PickerSheet>
 

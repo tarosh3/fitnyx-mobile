@@ -16,7 +16,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -28,6 +27,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
 import { SaveBar } from '@/src/components/ui/SaveBar';
 import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
@@ -40,6 +40,8 @@ import { useDebouncedValue } from '@/src/hooks/useDebouncedValue';
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { getProfile, updateProfile } from '@/src/lib/api/users';
+import { USERNAME_HINT, usernameProblem } from '@/src/features/profile/usernameRules';
+import { ageOn, formatDob, MAX_AGE, MIN_AGE, parseDob } from '@/src/features/onboarding/dob';
 import { usernameLockedLabel, usernameLockedUntil } from '@/src/features/profile/usernameLimit';
 import { checkAndLockUsername, claimUsername } from '@/src/lib/api/username';
 import { countries } from '@/src/lib/countries';
@@ -49,6 +51,10 @@ import { useAuth } from '@/src/providers/AuthProvider';
 import { elevation, radii, spacing, type as t } from '@/src/styles/tokens';
 
 const BIO_LIMIT = 150;
+
+const yearsAgo = (n: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return d; };
+/** A calendar date: through toISOString(), 10 May in India was saved as 9 May. */
+const dobOf = (d: Date) => ({ year: d.getFullYear(), month: d.getMonth(), day: d.getDate() });
 
 type Gender = 'male' | 'female' | 'other';
 
@@ -97,7 +103,7 @@ export default function ProfileScreen() {
 
   // Every editable field: Save is live only when one differs from what was loaded or saved.
   const form = useSaveState(
-    { firstName, lastName, username: username.trim(), bio, phone, countryCode, gender, dob: dob ? dob.toISOString() : null, photo: newAvatarLocalUri },
+    { firstName, lastName, username: username.trim(), bio, phone, countryCode, gender, dob: dob ? dob.toISOString() : null, photo: newAvatarLocalUri ?? (avatarUri ? 'kept' : 'none') },
     {
       saving,
       online: isOnline,
@@ -134,12 +140,9 @@ export default function ProfileScreen() {
       setUsernameStatus({ state: 'idle' });
       return;
     }
-    if (trimmed.length < 3) {
-      setUsernameStatus({ state: 'invalid', error: 'At least 3 characters' });
-      return;
-    }
-    if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) {
-      setUsernameStatus({ state: 'invalid', error: 'Letters, numbers, and _ only' });
+    const problem = usernameProblem(trimmed);
+    if (problem) {
+      setUsernameStatus({ state: 'invalid', error: problem });
       return;
     }
 
@@ -148,7 +151,7 @@ export default function ProfileScreen() {
     checkAndLockUsername(trimmed, originalUsername)
       .then((res) => {
         if (reqId !== reqIdRef.current) return; // stale
-        if (res.available && res.locked) {
+        if (res.available) {
           setUsernameStatus({ state: 'available' });
         } else {
           setUsernameStatus({ state: 'taken', suggestions: res.suggestions ?? [] });
@@ -156,7 +159,7 @@ export default function ProfileScreen() {
       })
       .catch(() => {
         if (reqId !== reqIdRef.current) return;
-        setUsernameStatus({ state: 'invalid', error: 'Could not verify' });
+        setUsernameStatus({ state: 'invalid', error: 'Couldn’t check this name. Try again.' });
       });
   }, [debouncedUsername, originalUsername]);
 
@@ -188,7 +191,8 @@ export default function ProfileScreen() {
       setEmail(user.email || '');
       setAvatarUri(profile?.avatar_url || authAvatarUrl || metadata.avatar_url || '');
       setGender((profile?.gender as Gender) || (metadata.gender as Gender) || '');
-      if (profile?.dob) setDob(new Date(profile.dob));
+      const birthday = parseDob(profile?.dob);
+      if (birthday) setDob(new Date(birthday.year, birthday.month, birthday.day));
 
       if (fullPhone.startsWith('+')) {
         const sortedCodes = countries.map((country) => country.code).sort((a, b) => b.length - a.length);
@@ -287,6 +291,11 @@ export default function ProfileScreen() {
         }
       }
 
+      // The server keeps what it isn't sent (older apps send blanks for fields they
+      // never loaded), so an emptied field has to be named.
+      const clear = ([['first_name', firstName.trim()], ['last_name', lastName.trim()], ['phone', phone], ['avatar_url', nextAvatar]] as const)
+        .filter(([, value]) => !value).map(([field]) => field);
+
       const normalizedPhone = phone ? `${countryCode}${phone.replace(/[^0-9]/g, '')}` : '';
 
       const saved = await updateProfile({
@@ -297,7 +306,8 @@ export default function ProfileScreen() {
         avatar_url: nextAvatar,
         bio,
         gender: gender || undefined,
-        dob: dob ? dob.toISOString() : undefined,
+        dob: dob ? `${formatDob(dobOf(dob))}T00:00:00Z` : undefined,
+        clear,
       });
       if (saved?.id) {
         profileUpdated(saved);
@@ -354,8 +364,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <KeyboardAvoidingView
-        behavior="padding"
+      <KeyboardSpace
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -366,6 +375,8 @@ export default function ProfileScreen() {
           <View style={styles.headerRow}>
             <PressableScale
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
               style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
             >
               <ChevronLeft size={22} color={c.text} />
@@ -393,8 +404,13 @@ export default function ProfileScreen() {
               </View>
             </Pressable>
             <Text style={[styles.changePhotoText, { color: c.accent }]}>
-              {uploading ? 'Uploading…' : 'Tap to change photo'}
+              {uploading ? 'Uploading…' : avatarUri ? 'Tap to change photo' : 'Tap to add a photo'}
             </Text>
+            {avatarUri && !uploading ? (
+              <Pressable testID="remove-photo" onPress={() => { setAvatarUri(''); setNewAvatarLocalUri(null); }} accessibilityRole="button" hitSlop={8} style={styles.removePhoto}>
+                <Text style={[styles.removePhotoText, { color: c.mutedText }]}>Remove photo</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {/* PERSONAL */}
@@ -441,9 +457,7 @@ export default function ProfileScreen() {
                   ? usernameLockedLabel(usernameLockUntil)
                   : usernameStatus.state === 'available'
                   ? '✓ Available'
-                  : usernameStatus.state === 'idle' && username
-                    ? 'This is your current username'
-                    : undefined
+                  : USERNAME_HINT
               }
               trailing={<UsernameIndicator status={usernameStatus} c={c} />}
             />
@@ -470,7 +484,7 @@ export default function ProfileScreen() {
                   { label: 'Female', value: 'female' },
                   { label: 'Other', value: 'other' },
                 ]}
-                value={(gender || 'male') as Gender}
+                value={gender || null}
                 onChange={setGender}
               />
             </View>
@@ -483,18 +497,19 @@ export default function ProfileScreen() {
               >
                 <Calendar size={18} color={c.mutedText} strokeWidth={1.8} />
                 <Text style={[styles.fauxFieldText, { color: dob ? c.text : c.mutedText }]}>
-                  {dob ? dob.toLocaleDateString() : 'Select date'}
+                  {dob ? dob.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Select date'}
                 </Text>
               </PressableScale>
               {showDatePicker ? (
                 <DateTimePicker
-                  value={dob ?? new Date(1995, 0, 1)}
+                  value={dob ?? new Date(2000, 0, 1)}
                   mode="date"
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  maximumDate={new Date()}
+                  maximumDate={yearsAgo(MIN_AGE)}
+                  minimumDate={yearsAgo(MAX_AGE)}
                   onChange={(event, date) => {
                     if (Platform.OS !== 'ios') setShowDatePicker(false);
-                    if (event.type === 'set' && date) setDob(date);
+                    if (event.type === 'set' && date && ageOn(dobOf(date), new Date()) >= MIN_AGE) setDob(date);
                   }}
                 />
               ) : null}
@@ -542,7 +557,7 @@ export default function ProfileScreen() {
               value={email}
               editable={false}
               leading={<Mail size={16} color={c.mutedText} strokeWidth={1.8} />}
-              helper="Email change is managed via Supabase verification"
+              helper="The email you sign in with. It can’t be changed here."
             />
 
             <View style={{ gap: spacing.xs }}>
@@ -571,7 +586,7 @@ export default function ProfileScreen() {
         </ScrollView>
 
         <SaveBar status={form.status} onSave={save} error={message?.type === 'error' ? message.text : null} />
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
 
       {/* Country picker modal */}
       <Modal visible={showCountry} transparent animationType="slide" onRequestClose={() => setShowCountry(false)}>
@@ -670,6 +685,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.lg,
   },
+  removePhoto: { minHeight: 32, justifyContent: 'center' },
+  removePhotoText: { fontFamily: t.weight.medium, fontSize: t.size.sm },
   avatarRing: {
     width: 112,
     height: 112,

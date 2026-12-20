@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import React, { useCallback, useRef } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { SystemBars } from '@/src/components/ui/SystemBars';
 import { radii, spacing } from '@/src/styles/tokens';
 import { colors } from '@/src/theme/colors';
@@ -57,7 +58,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
       {/* Android draws edge-to-edge, so the window no longer shrinks for the
           keyboard: without padding here it covered the submit button, and
           scrolling to reach it closed the keyboard ('on-drag'). */}
-      <KeyboardAvoidingView style={styles.keyboard} behavior="padding">
+      <KeyboardSpace style={styles.keyboard}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
@@ -69,7 +70,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
             <AuthForm ref={form} key={mode} initialMode={mode} notice={notice} />
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
     </View>
   );
 }

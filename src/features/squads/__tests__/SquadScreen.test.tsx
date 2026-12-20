@@ -17,7 +17,7 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 jest.mock('@/src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
-jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
+jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useOverlayInset: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/src/features/appConfig/store', () => ({ useFeatureFlag: (_n: string, d: boolean) => d }));
 jest.mock('@/src/features/workouts/ui/Toast', () => ({ useToast: () => mockToast }));
@@ -90,7 +90,7 @@ it('nudges once, and the button then rests', async () => {
   mockApi.getSquad.mockResolvedValue(answer(squad()));
   mockApi.nudgeInSquad.mockResolvedValue(answer(squad({ members: [m('me'), m('anya', { nudged: true })] })));
   render(<SquadScreen />);
-  expect(await screen.findByText('2-week streak')).toBeOnTheScreen();
+  expect(await screen.findByText('2 full weeks in a row')).toBeOnTheScreen();
   expect(screen.queryByTestId('squad-nudge-me')).not.toBeOnTheScreen();
   fireEvent.press(screen.getByTestId('squad-nudge-anya'));
   await waitFor(() => expect(screen.getByText('Nudged')).toBeOnTheScreen());

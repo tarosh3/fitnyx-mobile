@@ -1,5 +1,5 @@
 import type { ArtworkAppearance, ArtworkSubject, WorkoutFocus } from './artwork';
-import { defaultActivityName } from '@/src/features/roam/activityName';
+import { shortActivityName } from '@/src/features/roam/activityName';
 import { ACTIVITY_LABEL } from '@/src/features/roam/components/ActivityTypeIcon';
 import { decodePolyline, formatDuration, type ActivityType } from '@/src/features/roam/geo';
 import type { LngLatPair } from '@/src/features/roam/routeGeometry';
@@ -127,7 +127,7 @@ export function roamCardData(a: ActivityDetail): ShareCardData {
   if (a.elevation_gain_m != null && a.elevation_gain_m >= 1) {
     stats.push({ label: 'Climb', value: String(Math.round(a.elevation_gain_m)), unit: 'm' });
   } else if (onFoot && a.steps) {
-    stats.push({ label: 'Steps', value: a.steps.toLocaleString('en-IN') });
+    stats.push({ label: 'Steps', value: a.steps.toLocaleString('en-US') });
   } else {
     stats.push({ label: 'Top speed', value: (a.max_speed_mps * 3.6).toFixed(1), unit: 'km/h' });
   }
@@ -137,7 +137,7 @@ export function roamCardData(a: ActivityDetail): ShareCardData {
     avgSpeedMps: a.avg_speed_mps,
     avgPaceSecPerKm: a.avg_pace_sec_per_km,
     kicker: ACTIVITY_LABEL[a.activity_type].toUpperCase(),
-    title: a.name || defaultActivityName(a.activity_type, a.started_at),
+    title: a.name || shortActivityName(a.activity_type, a.started_at),
     date: cardDate(a.started_at),
     time: cardTime(a.started_at),
     hero: distanceStat(a.distance_m),

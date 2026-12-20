@@ -1,4 +1,4 @@
-// Water intake tracking. Local-only. AsyncStorage keyed by YYYY-MM-DD.
+// Water intake tracking. Kept on the phone (AsyncStorage keyed by YYYY-MM-DD), with a copy on the server (backup.ts).
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
@@ -14,8 +14,8 @@ interface DayLog {
   entries: WaterEntry[];
 }
 
-const ENTRIES_PREFIX = 'fitnyx:water:day:';
-const GOAL_KEY = 'fitnyx:water:goal-ml';
+export const WATER_DAY_PREFIX = 'fitnyx:water:day:';
+export const WATER_GOAL_KEY = 'fitnyx:water:goal-ml';
 const DEFAULT_GOAL_ML = 2500;
 
 // Hard limits — enforced here in the data layer so every entry point (tap,
@@ -46,7 +46,7 @@ export function ymd(d: Date = new Date()): string {
 
 /** The user's own goal; without one, `fallbackMl` (the plan's water target) or 2.5 L. */
 export async function getGoalMl(fallbackMl: number = DEFAULT_GOAL_ML): Promise<number> {
-  const raw = await AsyncStorage.getItem(GOAL_KEY);
+  const raw = await AsyncStorage.getItem(WATER_GOAL_KEY);
   const stored = raw ? Number(raw) : NaN;
   const n = Number.isFinite(stored) && stored > 0 ? stored : fallbackMl > 0 ? fallbackMl : DEFAULT_GOAL_ML;
   // Clamp on read too, so a pre-existing out-of-range value can't slip through.
@@ -56,11 +56,11 @@ export async function getGoalMl(fallbackMl: number = DEFAULT_GOAL_ML): Promise<n
 export async function setGoalMl(ml: number): Promise<void> {
   const safe = Number.isFinite(ml) ? Math.round(ml) : DEFAULT_GOAL_ML;
   const clamped = Math.min(WATER_LIMITS.MAX_GOAL_ML, Math.max(WATER_LIMITS.MIN_GOAL_ML, safe));
-  await AsyncStorage.setItem(GOAL_KEY, String(clamped));
+  await AsyncStorage.setItem(WATER_GOAL_KEY, String(clamped));
 }
 
 export async function getDay(date: string): Promise<DayLog> {
-  const raw = await AsyncStorage.getItem(ENTRIES_PREFIX + date);
+  const raw = await AsyncStorage.getItem(WATER_DAY_PREFIX + date);
   if (!raw) return { date, entries: [] };
   try {
     const parsed = JSON.parse(raw) as DayLog;
@@ -95,7 +95,7 @@ export async function addEntry(amountMl: number, when: Date = new Date()): Promi
     loggedAt: when.toISOString(),
   };
   const next: DayLog = { date, entries: [...day.entries, entry] };
-  await AsyncStorage.setItem(ENTRIES_PREFIX + date, JSON.stringify(next));
+  await AsyncStorage.setItem(WATER_DAY_PREFIX + date, JSON.stringify(next));
 
   const status: AddStatus = addedMl < Math.round(amountMl) ? 'clamped' : 'ok';
   return { day: next, status, addedMl };
@@ -104,21 +104,21 @@ export async function addEntry(amountMl: number, when: Date = new Date()): Promi
 export async function removeEntry(date: string, entryId: string): Promise<DayLog> {
   const day = await getDay(date);
   const next: DayLog = { ...day, entries: day.entries.filter((e) => e.id !== entryId) };
-  await AsyncStorage.setItem(ENTRIES_PREFIX + date, JSON.stringify(next));
+  await AsyncStorage.setItem(WATER_DAY_PREFIX + date, JSON.stringify(next));
   return next;
 }
 
 /** Bulk-delete: wipe every entry logged on the given day. */
 export async function clearDay(date: string): Promise<DayLog> {
-  await AsyncStorage.removeItem(ENTRIES_PREFIX + date);
+  await AsyncStorage.removeItem(WATER_DAY_PREFIX + date);
   return { date, entries: [] };
 }
 
-// Full wipe for sign-out / account deletion — water history is device-local,
-// so without this the next account on the device inherits it.
+// Full wipe for sign-out / account deletion — without this the next account on the device
+// inherits it. The server keeps the copy (backup.ts).
 export async function clearAllWaterData(): Promise<void> {
   const keys = await AsyncStorage.getAllKeys();
-  const mine = keys.filter((k) => k.startsWith(ENTRIES_PREFIX) || k === GOAL_KEY);
+  const mine = keys.filter((k) => k.startsWith(WATER_DAY_PREFIX) || k === WATER_GOAL_KEY);
   if (mine.length > 0) await AsyncStorage.multiRemove(mine);
 }
 
@@ -134,11 +134,11 @@ export async function getMonthTotals(
   const keys: string[] = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const date = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    keys.push(ENTRIES_PREFIX + date);
+    keys.push(WATER_DAY_PREFIX + date);
   }
   const pairs = await AsyncStorage.multiGet(keys);
   return pairs.map(([key, raw]) => {
-    const date = key.replace(ENTRIES_PREFIX, '');
+    const date = key.replace(WATER_DAY_PREFIX, '');
     if (!raw) return { date, total: 0 };
     try {
       const parsed = JSON.parse(raw) as DayLog;

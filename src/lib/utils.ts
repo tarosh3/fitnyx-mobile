@@ -17,7 +17,7 @@ export function lbsToKg(lbs: number): number {
 }
 
 export function toDateLabel(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('en-US', {
+  return new Date(isoDate).toLocaleDateString('en-GB', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',

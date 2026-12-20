@@ -46,13 +46,13 @@ describe('recordingStore', () => {
     await appendFixes([
       { ...fix(0), speed: 2.345, course: 181.26, altitude: 215.44 },
       { ...fix(2.5), speed: -1, course: -1 },
-      fix(5, 19.08, 72.88, null),
-      fix(6, 19.08, 72.88, -1), // iOS: invalid fix — dropped
+      fix(5, 19.0701, 72.8701, null),
+      fix(6, 19.0701, 72.8701, -1), // iOS: invalid fix — dropped
     ], { sinceStart: 12 });
     expect(await loadPoints()).toEqual([
       [19.07, 72.87, 0, 5, 0, 2.35, -1, 181.3, 215.4],
       [19.07, 72.87, 2.5, 5, 0, -1, -1, -1, null], // iOS: -1 = no speed / course
-      [19.08, 72.88, 5, 0, 0, -1, 12, -1, null], // the step reading goes on the batch's last fix
+      [19.0701, 72.8701, 5, 0, 0, -1, 12, -1, null], // the step reading goes on the batch's last fix
     ]);
     expect((await getRecording())?.pointCount).toBe(3);
   });

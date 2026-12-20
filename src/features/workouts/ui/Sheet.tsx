@@ -1,8 +1,9 @@
 import { X } from 'lucide-react-native';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardHeight } from '@/src/hooks/useKeyboardHeight';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
@@ -35,13 +36,7 @@ export function Sheet({ visible, title, subtitle, onClose, children, footer, scr
   // Keyboard height, padded under the sheet. KeyboardAvoidingView inside a Modal
   // left ~the home-indicator height of the sheet (its button) behind the keyboard.
   // Android's height leaves out the navigation bar (ReactRootView: ime − systemBars), so it's added below.
-  const [keyboard, setKeyboard] = useState(0);
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
+  const keyboard = useKeyboardHeight(visible);
 
   useEffect(() => {
     if (visible) drag.setValue(0);

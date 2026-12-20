@@ -135,7 +135,7 @@ export default function CoachMemoryScreen() {
           </Text>
           {lastUpdated && (
             <Text style={styles.updatedText}>
-              Last saved: {new Date(lastUpdated).toLocaleDateString()}
+              Last saved: {new Date(lastUpdated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
             </Text>
           )}
         </View>

@@ -10,6 +10,8 @@ export interface UpdateProfileData {
   avatar_url?: string;
   theme_preference?: 'dark' | 'light';
   bio?: string;
+  /** Fields to empty; a blank value alone is ignored by the server. */
+  clear?: ('first_name' | 'last_name' | 'phone' | 'avatar_url')[];
 }
 
 export interface UserProfile {

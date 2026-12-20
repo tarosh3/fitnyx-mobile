@@ -39,12 +39,12 @@ export function ProfileHero({ name, username, bio, avatarUrl, level, loading, on
       <View style={styles.levelRow}>
         <View style={styles.levelCopy}>
           {level ? <>
-            <Text style={[styles.levelTitle, { color: c.text }]}>Level {level.level}<Text style={[styles.levelXP, { color: c.mutedText }]}>  ·  {level.xp.toLocaleString()} XP</Text></Text>
+            <Text style={[styles.levelTitle, { color: c.text }]}>Level {level.level}<Text style={[styles.levelXP, { color: c.mutedText }]}>  ·  {level.xp.toLocaleString('en-US')} XP</Text></Text>
             <View accessible accessibilityRole="progressbar" accessibilityLabel={`Progress to level ${level.level + 1}`}
               accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }} style={[styles.track, { backgroundColor: c.border }]}>
               <View style={[styles.fill, { width: `${progress}%`, backgroundColor: c.accent }]} />
             </View>
-            <Text style={[styles.levelHint, { color: c.mutedText }]}>{Math.max(0, level.nextLevelXp - level.xp).toLocaleString()} XP to level {level.level + 1}</Text>
+            <Text style={[styles.levelHint, { color: c.mutedText }]}>{Math.max(0, level.nextLevelXp - level.xp).toLocaleString('en-US')} XP to level {level.level + 1}</Text>
           </> : <View style={styles.loading}>
             {loading ? <ActivityIndicator size="small" color={c.accent} /> : null}
             <Text style={[styles.levelHint, { color: c.mutedText }]}>{loading ? 'Loading progress…' : 'Progress unavailable'}</Text>

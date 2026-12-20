@@ -8,14 +8,19 @@ import { SectionHead } from '@/src/features/workouts/ui/bits';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { spacing, type } from '@/src/styles/tokens';
 
-export function Challenges({ monthWorkouts, streakWeeks, level, levelProgress, xpToNext }: {
-  monthWorkouts: number; /** Weeks in a row with training; the goal is the Month Strong badge. */ streakWeeks: number; level: number; levelProgress: number; xpToNext: number;
+const STREAK_GOALS = [4, 8, 12, 26, 52];
+
+export function Challenges({ monthWorkouts, streakWeeks, bestStreakWeeks = streakWeeks, level, levelProgress, xpToNext }: {
+  monthWorkouts: number; /** Weeks in a row with training. */ streakWeeks: number; bestStreakWeeks?: number; level: number; levelProgress: number; xpToNext: number;
 }) {
   const c = useThemeColors();
   const monthName = new Date().toLocaleDateString('en-GB', { month: 'long' });
+  const weeks = STREAK_GOALS.find((g) => g > streakWeeks) ?? STREAK_GOALS[STREAK_GOALS.length - 1];
+  // Badges count the best run ever, so 4 and 12 weeks can be earned already: then it's a goal for this run.
+  const badge = (weeks === 4 || weeks === 12) && bestStreakWeeks < weeks;
   const cards = [
     { id: 'month', tone: { fg: c.progress.record, bg: c.progress.recordSoft }, Icon: Trophy, eyebrow: `${monthName} challenge`, title: '12 workouts this month', percent: monthWorkouts / 12 * 100, text: monthWorkouts >= 12 ? 'Completed!' : `${monthWorkouts} / 12 · ${12 - monthWorkouts} to go` },
-    { id: 'streak', tone: { fg: c.progress.record, bg: c.progress.recordSoft }, Icon: Flame, eyebrow: 'Next badge', title: 'Train 4 weeks in a row', percent: streakWeeks / 4 * 100, text: streakWeeks >= 4 ? 'Unlocked!' : `${streakWeeks} / 4 · ${plural(4 - streakWeeks, 'more week')}` },
+    { id: 'streak', tone: { fg: c.progress.record, bg: c.progress.recordSoft }, Icon: Flame, eyebrow: badge ? 'Next badge' : 'Weeks in a row', title: `Train ${weeks} weeks in a row`, percent: streakWeeks / weeks * 100, text: streakWeeks >= weeks ? 'Done!' : `${streakWeeks} / ${weeks} · ${plural(weeks - streakWeeks, 'more week')}` },
     { id: 'level', tone: { fg: c.progress.record, bg: c.progress.recordSoft }, Icon: Sparkles, eyebrow: `Level ${level}`, title: `Reach level ${level + 1}`, percent: levelProgress, text: `${fmtVolume(xpToNext)} XP to go` },
   ];
   return (

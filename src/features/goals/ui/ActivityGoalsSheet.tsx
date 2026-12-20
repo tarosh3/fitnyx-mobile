@@ -69,7 +69,7 @@ export function ActivityGoalsSheet({ visible, goals, onSave, onClose }: Props) {
           return (
             <GoalStepper key={kind} label={meta.label} hint={HINTS[kind]} icon={<Icon size={22} color={c.goals[kind]} />}
               color={c.goals[kind]} value={draft[kind]} onChange={(v) => setDraft((d) => ({ ...d, [kind]: v }))}
-              step={meta.step} min={meta.min} max={meta.max} presets={meta.presets} initial={meta.initial}
+              step={meta.step} min={meta.min} max={meta.max} presets={meta.presets} initial={meta.initial} typedScale={kind === 'distance' ? 1000 : 1}
               format={(v) => formatGoal(kind, v)} formatPreset={(v) => formatGoal(kind, v, kind === 'distance')} />
           );
         })}

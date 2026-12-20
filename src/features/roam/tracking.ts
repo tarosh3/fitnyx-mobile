@@ -46,6 +46,13 @@ if (supported && !TaskManager.isTaskDefined(ROAM_LOCATION_TASK)) {
 
 export type PermissionResult = 'granted' | 'denied' | 'blocked' | 'unsupported';
 
+/** True before the system location question has ever been shown. */
+export async function roamPermissionUnasked(): Promise<boolean> {
+  if (!supported) return false;
+  const p = await Location.getForegroundPermissionsAsync().catch(() => null);
+  return p?.status === 'undetermined';
+}
+
 /** Asks for "While using the app" location. 'blocked' = must go to Settings. */
 export async function requestRoamPermission(): Promise<PermissionResult> {
   if (!supported) return 'unsupported';

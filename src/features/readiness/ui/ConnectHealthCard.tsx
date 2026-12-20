@@ -6,7 +6,7 @@ import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
 /** Home: readiness + heart rate need health sync, so say they exist and offer to connect. */
-export function ConnectHealthCard({ label, onConnect, onDismiss }: { label: string; onConnect: () => Promise<unknown>; onDismiss: () => void }) {
+export function ConnectHealthCard({ label, onConnect, onDismiss }: { label: string; onConnect: () => Promise<unknown>; onDismiss?: () => void }) {
   const c = useThemeColors();
   const [busy, setBusy] = useState(false);
   const connect = async () => {
@@ -28,9 +28,9 @@ export function ConnectHealthCard({ label, onConnect, onDismiss }: { label: stri
           <ArrowRight size={16} color={c.accent} />
         </Pressable>
       </View>
-      <Pressable onPress={onDismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="Hide this card" style={styles.close}>
+      {onDismiss ? <Pressable onPress={onDismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="Hide this card" style={styles.close}>
         <X size={18} color={c.mutedText} />
-      </Pressable>
+      </Pressable> : null}
     </View>
   );
 }

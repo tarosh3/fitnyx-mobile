@@ -21,7 +21,7 @@ import type { UserProfile } from '@/src/lib/api/users';
 import { localDateKey } from '@/src/lib/api/workoutSessions';
 import { cacheGet, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { useAICoach } from '@/src/providers/AICoachProvider';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { ContentSkeleton } from '@/src/components/ui/ContentSkeleton';
 import { MilestoneNotice } from '@/src/components/ui/MilestoneNotice';
@@ -31,7 +31,7 @@ import { TodayPickCard } from '@/src/features/workouts/today/TodayPickCard';
 import { FiloCard } from './components/FiloCard';
 import { HomeNutritionCard, HomeShortcuts } from './components/HomeShortcuts';
 import { ActiveMissionCard } from './components/ActiveMissionCard';
-import { ActivityHeatmap } from './components/ActivityHeatmap';
+import { ActivityHistory } from './components/ActivityHistory';
 import { HomeLevelProgress, HomeWeekSummary } from './components/HomeProgress';
 import { PlanTodayCard } from './components/PlanTodayCard';
 import { getRecentTraining } from './homeActivity';
@@ -48,7 +48,7 @@ const FALLBACK_INSIGHT = 'Make room for a little movement today. Small, consiste
 
 /** Home's Today page. The header above it (tabs, bell, profile) is HomeHeader. */
 export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const router = useRouter();
   const { openCenteredChat } = useAICoach();
   const palette = useThemeColors();
@@ -66,7 +66,7 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
   const today = new Date();
   const hour = today.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const dateLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   // Dashboard text wins. Generate only when missing, and reuse the existing per-user/day cache.
   React.useEffect(() => {
@@ -157,7 +157,8 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
         {/* Seasonal (December to mid-January); renders nothing otherwise, so no Entrance wrapper. */}
         <RecapHomeCard hasActivity={metrics.xp > 0 || metrics.sessions.length > 0} />
         {metrics.activeSession ? null : <Entrance delay={60}>{workoutSection}</Entrance>}
-        {metrics.activeSession ? null : <Entrance delay={65}><TodayPickCard testID="home-today-pick" /></Entrance>}
+        {/* Only without a plan: with one, the card above already says what to train. It stays on Train. */}
+        {metrics.activeSession || metrics.activePlan ? null : <Entrance delay={65}><TodayPickCard testID="home-today-pick" /></Entrance>}
         {/* Not in Entrance: it renders nothing without a program, and an empty wrapper keeps a gap. */}
         <AdaptiveProgramCard pitch={false} />
         {/* Not in an Entrance: its wrapper would keep a gap when the card renders nothing. */}
@@ -211,8 +212,7 @@ export function MobileHome({ user, userProfile, scrollRef }: MobileHomeProps) {
             </Pressable>
             {historyOpen && (
               <View style={styles.history}>
-                <ActivityHeatmap streak={streak} totalWorkouts={activity.totalWorkouts} totalActiveDays={activity.totalActiveDays} activityDays={activity.days} />
-                <Text style={styles.historyNote}>Based on your most recent workout history.</Text>
+                <ActivityHistory userId={user.id} streak={streak} fallback={activity.days} />
               </View>
             )}
           </>
@@ -249,7 +249,6 @@ const getStyles = (palette: ReturnType<typeof useThemeColors>) => {
     historyCopy: { flex: 1, gap: spacing.xs },
     historyTitle: { fontFamily: type.weight.semibold, fontSize: 15, lineHeight: 23, color: palette.text },
     history: {},
-    historyNote: { fontFamily: type.weight.regular, fontSize: 11, color: palette.mutedText, lineHeight: 18 },
     secondaryText: { fontFamily: type.weight.regular, fontSize: 13, lineHeight: 21, color: palette.mutedText },
     stateCard: { borderRadius: radii.lg, backgroundColor: palette.surface, padding: spacing.base, gap: spacing.sm },
     stateTitle: { fontFamily: type.weight.semibold, fontSize: 16, lineHeight: 22, color: palette.text },

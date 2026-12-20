@@ -8,10 +8,12 @@ import { bottomNavClearance } from '@/src/components/navigation/bottomNavLayout'
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { spacing } from '@/src/styles/tokens';
+import { useFriends } from '@/src/features/friends/data';
 import { useUserPosts } from './data';
 import { displayName } from './model';
+import { FriendHeader } from './ui/FriendHeader';
 import { PostListView } from './ui/PostListView';
 
 /** One person's posts with `?user_id=` (`me` = your own). The friends feed itself is Home's Feed tab. */
@@ -36,14 +38,15 @@ function AuthorPosts({ authorId, own }: { authorId: string; own: boolean }) {
   const list = useUserPosts(authorId);
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
-  const workoutInset = useWorkoutOverlayInset();
-  const author = list.posts?.[0]?.author;
+  const workoutInset = useOverlayInset();
+  const friend = useFriends().data?.friends.find((f) => f.id === authorId);
+  const author = friend ?? list.posts?.[0]?.author;
   return (
     // Not `Screen`: it keeps its content above the dock, and this list runs behind it.
     <View style={[styles.page, { backgroundColor: c.background, paddingTop: insets.top + 24 }]}>
       <PageHeader title={own ? 'Your posts' : author ? displayName(author) : 'Posts'} backTo="/" />
       <View style={styles.list}>
-        <PostListView oneAuthor list={list}
+        <PostListView oneAuthor list={list} header={friend ? <FriendHeader friend={friend} /> : null}
           contentStyle={{ paddingTop: spacing.base, paddingBottom: bottomNavClearance(insets.bottom) + spacing['2xl'] + workoutInset }}
           empty={<IllustratedEmpty art={own ? 'feedFirstPost' : 'feedNothingYet'} title={own ? 'Nothing posted yet' : 'No posts yet'}
             detail={own ? 'Share a workout or a Roam from the Feed, or from its summary.' : undefined} />} />

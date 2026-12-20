@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { Check, ChevronLeft, Clock, Droplet, Minus, Plus, Settings2, Trash2 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -21,6 +20,7 @@ import { BarChart } from 'react-native-gifted-charts';
 
 import { Button } from '@/src/components/ui/Button';
 import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
+import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { PressableScale } from '@/src/components/ui/PressableScale';
 import { WaterGlass } from '@/src/components/water/WaterGlass';
 import { Screen } from '@/src/components/ui/Screen';
@@ -106,10 +106,13 @@ export default function WaterScreen() {
       return {
         value: d.total,
         label: dayNum % 5 === 0 || dayNum === 1 ? String(dayNum) : '',
+        // Wider than the bar, or "10" is cut to "…".
+        labelWidth: 24,
+        labelTextStyle: { color: c.mutedText, fontSize: t.size.micro, marginTop: 4, marginLeft: -7, width: 24, textAlign: 'center' as const },
         frontColor: isToday ? c.primary : reached ? c.primary : `${c.primary}55`,
       };
     });
-  }, [monthData, goalMl, c.primary]);
+  }, [monthData, goalMl, c.primary, c.mutedText]);
 
   const totalLabel = `${(totalMl / 1000).toFixed(2)} L`;
   const goalLabel = `${(goalMl / 1000).toFixed(1)} L`;
@@ -127,6 +130,9 @@ export default function WaterScreen() {
     <Screen scroll style={styles.screenOuter} contentContainerStyle={styles.screen}>
       <View style={styles.headerRow}>
         <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={8}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
           style={[styles.backBtn, { backgroundColor: c.surface, borderColor: c.border }]}
         >
@@ -138,6 +144,8 @@ export default function WaterScreen() {
         </View>
         <PressableScale
           onPress={() => setGoalOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Daily goal"
           style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
         >
           <Settings2 size={18} color={c.text} />
@@ -148,7 +156,8 @@ export default function WaterScreen() {
       <Pressable onPress={() => handleAdd(250)} style={styles.cupWrap}>
         <Animated.View style={[styles.cupOuter, cupBumpStyle]}>
           <WaterGlass progress={pct} primary={c.primary} surfaceTint={c.primary} />
-          <View style={styles.cupReadout} pointerEvents="none">
+          {/* On its own plate: straight on the water, the text couldn't be read once the glass was full. */}
+          <View style={[styles.cupReadout, { backgroundColor: `${c.card}D9` }]} pointerEvents="none">
             <Text style={[styles.totalText, { color: c.text }]}>{totalLabel}</Text>
             <Text style={[styles.totalSub, { color: c.mutedText }]}>
               of {goalLabel} · {pctLabel}
@@ -255,6 +264,8 @@ export default function WaterScreen() {
                   <Pressable
                     onPress={() => setRemoveTarget({ id: e.id, label: `${e.amountMl} ml at ${time}` })}
                     hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${e.amountMl} ml`}
                   >
                     <Trash2 size={16} color={c.mutedText} />
                   </Pressable>
@@ -317,15 +328,18 @@ export default function WaterScreen() {
 
       {/* Custom amount sheet */}
       <Sheet visible={customOpen} onClose={() => setCustomOpen(false)} title="Add custom amount">
+        <View style={styles.sheetBody}>
         <Stepper value={customAmount} onChange={setCustomAmount} max={WATER_LIMITS.MAX_ENTRY_ML} />
         <Text style={[styles.sheetHint, { color: c.mutedText }]}>
           Up to {WATER_LIMITS.MAX_ENTRY_ML} ml per log.
         </Text>
         <Button title="Log water" onPress={handleCustomAdd} />
+        </View>
       </Sheet>
 
       {/* Goal sheet */}
       <Sheet visible={goalOpen} onClose={() => setGoalOpen(false)} title="Daily goal">
+        <View style={styles.sheetBody}>
         <Stepper
           value={goalDraft}
           onChange={setGoalDraft}
@@ -337,6 +351,7 @@ export default function WaterScreen() {
           Between {WATER_LIMITS.MIN_GOAL_ML / 1000} L and {WATER_LIMITS.MAX_GOAL_ML / 1000} L.
         </Text>
         <Button title="Save goal" onPress={handleSaveGoal} />
+        </View>
       </Sheet>
 
       <ConfirmModal
@@ -425,31 +440,8 @@ function Stepper({
   );
 }
 
-function Sheet({
-  visible,
-  onClose,
-  title,
-  children,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const c = useThemeColors();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.sheetBackdrop} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border }]}>
-        <View style={[styles.sheetHandle, { backgroundColor: c.border }]} />
-        <Text style={[styles.sheetTitle, { color: c.text }]}>{title}</Text>
-        <View style={{ marginTop: spacing.lg, gap: spacing.lg }}>{children}</View>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
+  sheetBody: { gap: spacing.lg },
   // Screen pads 16px; every block adds its own 16px, so zero Screen's here or
   // content sits at 32px (narrower than the 16px dock). See settings.tsx.
   screenOuter: { paddingHorizontal: 0 },
@@ -504,6 +496,9 @@ const styles = StyleSheet.create({
     top: 70,
     alignItems: 'center',
     gap: spacing.xxs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.lg,
   },
   totalText: {
     fontFamily: t.weight.extrabold,
@@ -619,17 +614,6 @@ const styles = StyleSheet.create({
   avgPill: { alignItems: 'flex-end' },
   avgLabel: { fontFamily: t.weight.semibold, fontSize: t.size.micro, letterSpacing: t.tracking.eyebrow },
   avgValue: { fontFamily: t.weight.extrabold, fontSize: t.size.body },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing['3xl'],
-    borderTopLeftRadius: radii['2xl'],
-    borderTopRightRadius: radii['2xl'],
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  sheetHandle: { width: 40, height: 4, borderRadius: 999, alignSelf: 'center', marginBottom: spacing.md },
-  sheetTitle: { fontFamily: t.weight.bold, fontSize: t.size.h3 },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',

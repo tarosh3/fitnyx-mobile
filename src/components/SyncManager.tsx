@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from '@/src/hooks/useNetworkStatus';
 import { getOfflineQueue, onOfflineQueueAdd } from '@/src/lib/cache/indexeddb';
 import { onOfflineSync, processOfflineQueue } from '@/src/lib/offline/syncEngine';
+import { syncBackup } from '@/src/lib/backup';
 import { onServerBack } from '@/src/lib/serverStatus';
 import { prefetchWorkoutMedia } from '@/src/lib/offline/mediaPrefetch';
 import { useAuth } from '@/src/providers/AuthProvider';
@@ -21,7 +22,8 @@ const RETRY_DELAYS_MS = [15_000, 30_000, 60_000, 120_000, 300_000];
  * AuthProvider also triggers a sync on reconnect; runs are deduped.
  */
 export function SyncManager() {
-  const userId = useAuth().user?.id;
+  const { user, onboardingComplete } = useAuth();
+  const userId = user?.id;
   const { isOnline } = useNetworkStatus();
   const queryClient = useQueryClient();
   const onlineRef = useRef(isOnline);
@@ -98,6 +100,16 @@ export function SyncManager() {
     if (!isOnline || !userId) return;
     prefetchWorkoutMedia().catch(() => undefined);
   }, [isOnline, userId]);
+
+  // Water, reminders and units: read back after signing in, sent when the app is left.
+  useEffect(() => {
+    if (!isOnline || !userId || !onboardingComplete) return;
+    syncBackup(userId);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') syncBackup(userId);
+    });
+    return () => sub.remove();
+  }, [isOnline, userId, onboardingComplete]);
 
   return null;
 }

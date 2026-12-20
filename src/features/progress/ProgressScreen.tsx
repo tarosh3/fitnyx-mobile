@@ -12,7 +12,7 @@ import { useRetentionMetrics } from '@/src/hooks/useRetentionMetrics';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { localDateKey } from '@/src/lib/api/workoutSessions';
 import { useAuth } from '@/src/providers/AuthProvider';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { useBodyMetrics, useProgressDaily, useProgressStrength, useProgressSummary } from './data';
 import {
@@ -42,7 +42,7 @@ const longDate = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', d
 export function ProgressScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const scroll = useRef<ScrollView>(null);
   const { user } = useAuth();
   const { isOnline } = useNetworkStatus();
@@ -154,8 +154,8 @@ const styles = StyleSheet.create({
   date: { fontFamily: type.weight.bold, fontSize: 11, letterSpacing: type.tracking.eyebrow, textTransform: 'uppercase' },
   h1: { fontFamily: type.weight.extrabold, fontSize: 34, letterSpacing: -0.6, marginTop: 4 },
   segScroll: { marginHorizontal: -spacing.base },
-  segs: { gap: spacing.sm, paddingHorizontal: spacing.base },
-  seg: { minHeight: 40, paddingHorizontal: spacing.base, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
+  segs: { flexGrow: 1, justifyContent: 'space-between', gap: 6, paddingHorizontal: spacing.base },
+  seg: { minHeight: 40, paddingHorizontal: 12, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   segText: { fontFamily: type.weight.semibold, fontSize: 14 },
   rangeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 40 },
   rangeTitle: { flex: 1, fontFamily: type.weight.semibold, fontSize: 14 },

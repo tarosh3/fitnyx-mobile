@@ -45,7 +45,7 @@ describe('ExercisePicker — create your own', () => {
     fireEvent.press(screen.getByTestId('custom-create'));
 
     await waitFor(() => expect(screen.getByText('Next')).toBeOnTheScreen());
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({ title: 'Landmine press', tracking_type: 'reps', primary_muscle: 'Shoulders', suggest: true });
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ title: 'Landmine press', tracking_type: 'reps', primary_muscle: 'Shoulders', suggest: false });
     fireEvent.press(screen.getByTestId('picker-confirm'));
     expect(onConfirm).toHaveBeenCalledWith([expect.objectContaining({ uuid: 'u-1' })]);
   });

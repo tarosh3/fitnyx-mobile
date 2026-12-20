@@ -90,9 +90,9 @@ export function RoamStatsPanel(p: RoamStatsPanelProps) {
 /** Calories, steps, cadence and elevation gain when known, two tiles per row. */
 function extraTiles(p: RoamStatsPanelProps): { label: string; value: string }[][] {
   const tiles: { label: string; value: string }[] = [];
-  if (p.kcal) tiles.push({ label: 'Calories', value: `${p.kcal.toLocaleString('en-IN')} kcal` });
+  if (p.kcal) tiles.push({ label: 'Calories', value: `${p.kcal.toLocaleString('en-US')} kcal` });
   if (p.steps) {
-    tiles.push({ label: 'Steps', value: p.steps.toLocaleString('en-IN') });
+    tiles.push({ label: 'Steps', value: p.steps.toLocaleString('en-US') });
     if (p.movingSec >= 60) tiles.push({ label: 'Cadence', value: `${Math.round(p.steps / (p.movingSec / 60))} spm` });
   }
   if (p.elevationGainM != null) tiles.push({ label: 'Elevation gain', value: `${Math.round(p.elevationGainM)} m` });

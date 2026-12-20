@@ -48,6 +48,6 @@ export function sessionCardData(name: string, { session, logs, groups, totals: t
     prs: t.prs,
     rows,
     bars: [...logs].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(setLoad),
-    xp: workoutXp(session.total_duration_sec, t.volumeKg),
+    xp: workoutXp(session.total_duration_sec, t.volumeKg, session.completed_at),
   });
 }

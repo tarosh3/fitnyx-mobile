@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, SlidersHorizontal } from 'lucide-react-native';
 import React, { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
 import { useDayActivity, useGoals } from '@/src/features/goals/data';
 import { uuidV4 } from '@/src/features/roam/recordingStore';
@@ -49,6 +50,10 @@ export function DietTodayScreen() {
   const day = useDietDay(user?.id, date);
   const week = lastDays(today, 7);
   const summary = useDietSummary(user?.id, week[0], today);
+  // Earlier days are asked for, not loaded on every open.
+  const [older, setOlder] = useState(false);
+  const strip = older ? lastDays(today, 35) : week;
+  const before = useDietSummary(older ? user?.id : undefined, strip[0], today);
   const userGoals = useGoals();
   const targets = usePlan().data?.targets;
   const activity = useDayActivity(date);
@@ -66,8 +71,8 @@ export function DietTodayScreen() {
   const shortG = plan && date === today && !tipHidden ? planProteinShortfall(meals, goal) : null;
   // Making a new menu needs a connection, so the offer waits until there is one.
   const kcalGap = plan && date === today && !day.offline ? planCalorieGap(meals, goal) : null;
-  const stripDays = week.map((d) => {
-    const t = summary.summary?.days.find((s) => s.date === d);
+  const stripDays = strip.map((d) => {
+    const t = (summary.summary?.days.find((s) => s.date === d)) ?? before.summary?.days.find((s) => s.date === d);
     return { date: d, status: dayStatus(t?.kcal ?? 0, t?.meals ?? 0, goal?.kcal ?? 0) };
   });
 
@@ -92,7 +97,7 @@ export function DietTodayScreen() {
 
   if (!logOnly && (state !== 'ready' || !plan || !goal)) {
     return (
-      <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: c.background }]}>
+      <KeyboardSpace style={[styles.fill, { backgroundColor: c.background }]}>
         {header}
         <ScrollView ref={setupScroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {state === 'loading' ? (
@@ -113,7 +118,7 @@ export function DietTodayScreen() {
               </View>
             ) : user ? <DietSetup userId={user.id} onCreated={replace} onStepChange={() => setupScroll.current?.scrollTo({ y: 0, animated: true })} /> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
     );
   }
 
@@ -122,7 +127,7 @@ export function DietTodayScreen() {
     <View style={[styles.fill, { backgroundColor: c.background }]}>
       {header}
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false}>
-        <WeekStrip days={stripDays} selected={tab === 0 ? date : ''} today={today} onSelect={(d) => { setDate(d); setTab(0); }} />
+        <WeekStrip days={stripDays} selected={tab === 0 ? date : ''} today={today} onSelect={(d) => { setDate(d); setTab(0); }} onOlder={older ? undefined : () => setOlder(true)} />
         <Segments options={[date === today ? 'Today' : shortDate(date), 'Insights']} selected={tab} onSelect={setTab} />
         {tab === 1 ? <InsightsPanel summary={summary.summary} offline={summary.offline} goal={goal} today={today} /> : <>
           {day.offline ? <Text style={[styles.offlineNote, { color: c.mutedText }]}>Offline — showing what’s saved on this phone. New meals sync when you’re back online.</Text> : null}

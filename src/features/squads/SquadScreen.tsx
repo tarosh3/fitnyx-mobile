@@ -16,7 +16,7 @@ import {
   type SquadState,
 } from '@/src/lib/api/squads';
 import { haptic } from '@/src/lib/haptics';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { useSquad } from './data';
 import { needed, plural, shortName, spotsLeft } from './model';
@@ -31,7 +31,7 @@ import { SquadSheet, type SquadDraft, type SquadSheetMode } from './ui/SquadShee
 export function SquadScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
-  const overlay = useWorkoutOverlayInset();
+  const overlay = useOverlayInset();
   const toast = useToast();
   const { on, state, today, loading, refresh, busy, run } = useSquad();
   const [sheet, setSheet] = useState<SquadSheetMode | null>(null);

@@ -47,5 +47,6 @@ export function useConnectHealth() {
     return true;
   }, [setSyncOn, toast]);
 
-  return { show: available && !syncOn && dismissed === false, label: healthBackend.platformLabel, connect, dismiss };
+  return { /** Sync is off and could be on, whether or not the Home card was closed. */ canConnect: available && !syncOn,
+    show: available && !syncOn && dismissed === false, label: healthBackend.platformLabel, connect, dismiss };
 }

@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { Keyboard, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { TopBar } from '@/src/features/workouts/ui/Chrome';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { spacing } from '@/src/styles/tokens';
 
 /** Fixed navigation, a readable content width, and real space for the keyboard/player. */
@@ -14,10 +15,9 @@ export function MembershipLayout({ title, right, children, scrollRef }: {
   const c = useThemeColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const playerInset = useWorkoutOverlayInset();
+  const playerInset = useOverlayInset();
   const innerRef = useRef<ScrollView | null>(null);
   const scrollY = useRef(0);
-  const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
   const setScrollRef = useCallback((node: ScrollView | null) => {
     innerRef.current = node;
     if (typeof scrollRef === 'function') scrollRef(node);
@@ -41,25 +41,23 @@ export function MembershipLayout({ title, right, children, scrollRef }: {
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) => {
       keyboardTop.current = event.endCoordinates.screenY;
-      setKeyboardVisible(true);
       revealInput();
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
       keyboardTop.current = null;
       clearTimeout(revealTimer.current);
-      setKeyboardVisible(false);
     });
     return () => { show.remove(); hide.remove(); clearTimeout(revealTimer.current); };
   }, [revealInput]);
   return (
-    <KeyboardAvoidingView style={[styles.root, { backgroundColor: c.background }]} behavior="padding" enabled={Platform.OS !== 'android' || keyboardVisible}>
+    <KeyboardSpace style={[styles.root, { backgroundColor: c.background }]}>
       <TopBar title={title} right={right} onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')} />
       <ScrollView ref={setScrollRef} onLayout={revealInput} onScroll={event => { scrollY.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + playerInset + spacing['2xl'] }]}>
         {children}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSpace>
   );
 }
 const styles = StyleSheet.create({

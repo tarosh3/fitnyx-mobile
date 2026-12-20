@@ -11,7 +11,7 @@ import { useThemeColors } from '@/src/hooks/useThemeColors';
 import type { ActivitySummary } from '@/src/lib/api/activities';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
-export const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** On the Roam screen: "Race a past Roam", or the ghost picked (with ✕). */
 export function RaceRow({ ghost, onOpen, onClear, locked = false }: { ghost: GhostTarget | null; onOpen: () => void; onClear: () => void; locked?: boolean }) {

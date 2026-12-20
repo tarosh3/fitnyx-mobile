@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { type } from '@/src/styles/tokens';
 
 import { Button } from '@/src/components/ui/Button';
 import { MAX_ACTIVITY_NAME } from '@/src/features/roam/activityName';
+import { Sheet } from '@/src/features/workouts/ui/Sheet';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 
 interface Props {
@@ -27,53 +28,46 @@ export function RenameRoamSheet({ visible, initialName, defaultName, saving, err
   }, [visible, initialName]);
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onCancel}>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <Pressable style={styles.fill} onPress={onCancel} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border }]}>
-          <Text style={[styles.title, { color: c.text }]}>Name this Roam</Text>
-          <TextInput
-            testID="roam-rename-input"
-            accessibilityLabel="Roam name"
-            value={name}
-            onChangeText={setName}
-            placeholder={defaultName}
-            placeholderTextColor={c.mutedText}
-            maxLength={MAX_ACTIVITY_NAME}
-            autoFocus
-            selectTextOnFocus
-            returnKeyType="done"
-            onSubmitEditing={() => onSave(name)}
-            editable={!saving}
-            selectionColor={c.primary}
-            style={[styles.input, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}
-          />
-          <Text style={[styles.hint, { color: error ? c.destructive : c.mutedText }]}>
-            {error ?? `Leave it blank to use "${defaultName}".`}
-          </Text>
-          <View style={styles.actions}>
-            <Button title="Cancel" variant="ghost" onPress={onCancel} disabled={saving} style={styles.action} />
-            <Button title="Save" onPress={() => onSave(name)} loading={saving} style={styles.action} />
-          </View>
+    <Sheet
+      visible={visible}
+      title="Name this Roam"
+      onClose={onCancel}
+      footer={
+        <View style={styles.actions}>
+          <Button title="Cancel" variant="ghost" onPress={onCancel} disabled={saving} style={styles.action} />
+          <Button title="Save" onPress={() => onSave(name)} loading={saving} style={styles.action} />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      }
+    >
+      <View style={styles.body}>
+        <TextInput
+          testID="roam-rename-input"
+          accessibilityLabel="Roam name"
+          value={name}
+          onChangeText={setName}
+          placeholder={defaultName}
+          placeholderTextColor={c.mutedText}
+          maxLength={MAX_ACTIVITY_NAME}
+          autoFocus
+          selectTextOnFocus
+          returnKeyType="done"
+          onSubmitEditing={() => onSave(name)}
+          editable={!saving}
+          selectionColor={c.primary}
+          style={[styles.input, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}
+        />
+        <Text style={[styles.hint, { color: error ? c.destructive : c.mutedText }]}>
+          {error ?? `Leave it blank to use "${defaultName}".`}
+        </Text>
+      </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    padding: 20,
-    paddingBottom: 32,
-    gap: 12,
-  },
-  title: { fontSize: 18, fontFamily: type.weight.extrabold },
+  body: { gap: 12, paddingBottom: 12 },
   input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17, fontFamily: type.weight.semibold },
   hint: { fontSize: 12 },
-  actions: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  actions: { flexDirection: 'row', gap: 12 },
   action: { flex: 1 },
 });

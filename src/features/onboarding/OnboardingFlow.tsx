@@ -16,6 +16,7 @@ import {
   OnboardingData,
   saveOnboardingStep,
 } from '@/src/lib/api/onboarding';
+import { updateProfile } from '@/src/lib/api/users';
 import { supabase } from '@/src/lib/supabase';
 import { useAuth } from '@/src/providers/AuthProvider';
 import { useServerBack } from '@/src/hooks/useServerBack';
@@ -65,7 +66,7 @@ export function OnboardingFlow() {
   const palette = useThemeColors();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { signOut, markOnboardingComplete } = useAuth();
+  const { signOut, markOnboardingComplete, profileUpdated } = useAuth();
 
   const [currentStep, setCurrentStep] = useState(0);
   const [onboardingData, setOnboardingData] = useState<OnboardingData | null>(null);
@@ -88,7 +89,7 @@ export function OnboardingFlow() {
         return;
       }
       setOnboardingData(data);
-      setCurrentStep(resumeStepIndex(data.current_step, STEP_NUMBERS));
+      setCurrentStep(resumeStepIndex(data.current_step, STEP_NUMBERS, !!data.fitness_profile?.preferred_days?.length));
       setLoading(false);
     } catch (error) {
       if (!isAuthError(error)) console.warn('Failed to load onboarding', error);
@@ -112,7 +113,12 @@ export function OnboardingFlow() {
       try {
         // Save to backend first — only sync Supabase metadata after backend succeeds
         // to avoid divergence if the backend rejects the change.
-        const updated = await saveOnboardingStep(STEPS[currentStep].id, stepData);
+        // The name is part of the profile, not of the onboarding answers.
+        const { first_name: firstName, ...answers } = stepData as Record<string, unknown> & { first_name?: string };
+        const updated = await saveOnboardingStep(STEPS[currentStep].id, answers);
+        if (firstName) {
+          updateProfile({ first_name: firstName }).then((p) => { if (p?.id) profileUpdated(p); }).catch(() => undefined);
+        }
         setOnboardingData(updated);
 
         if (currentStep === 1 && stepData.username) {

@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Search, Utensils, X } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import React, { useMemo, useState, useRef } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { uuidV4 } from '@/src/features/roam/recordingStore';
 import { BottomBar, Button, TopBar, useBottomBarSpace } from '@/src/features/workouts/ui/Chrome';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
@@ -30,6 +31,7 @@ export function LogFoodScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const bottomSpace = useBottomBarSpace();
+  const scroll = useRef<ScrollView>(null);
   const params = useLocalSearchParams<{ date?: string; slot?: MealSlot; q?: string }>();
   const date = params.date ?? localDateKey(new Date());
   const [slot, setSlot] = useState<MealSlot>(params.slot && SLOTS.includes(params.slot) ? params.slot : slotForHour(new Date().getHours()));
@@ -40,6 +42,10 @@ export function LogFoodScreen() {
   const { recent, results, searching, offline } = useFoodSearch(user?.id, date, query);
 
   const searchMode = query.trim().length >= 2;
+  // While searching, everything that isn't a result makes room: on a small phone the
+  // keyboard left none of them visible.
+  const [focused, setFocused] = useState(false);
+  const typing = focused || !!query;
   const list: (Food | RecentFood)[] = useMemo(() => {
     if (searchMode) return results;
     return tab === 1 ? [...recent].sort((a, b) => b.count - a.count) : recent;
@@ -47,11 +53,15 @@ export function LogFoodScreen() {
   const items: DietLogItem[] = [...picked.values()].map(({ food, qty }) => foodLogItem(food, qty));
   const total = itemsTotal(items);
 
-  const toggle = (f: Food | RecentFood) => setPicked((prev) => {
-    const next = new Map(prev);
-    if (next.has(keyOf(f))) next.delete(keyOf(f)); else next.set(keyOf(f), { food: f, qty: 1 });
-    return next;
-  });
+  const toggle = (f: Food | RecentFood) => {
+    // The amount is next, and it sat behind the keyboard.
+    Keyboard.dismiss();
+    setPicked((prev) => {
+      const next = new Map(prev);
+      if (next.has(keyOf(f))) next.delete(keyOf(f)); else next.set(keyOf(f), { food: f, qty: 1 });
+      return next;
+    });
+  };
   const setQty = (f: Food | RecentFood, qty: number) => setPicked((prev) => new Map(prev).set(keyOf(f), { food: f, qty }));
 
   const save = async (logItems: DietLogItem[], name: string, source: 'food' | 'quick') => {
@@ -75,9 +85,10 @@ export function LogFoodScreen() {
     : 'Foods you log show up here, so the next time is one tap.';
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: c.background }]}>
+    <KeyboardSpace style={[styles.fill, { backgroundColor: c.background }]}>
       <TopBar title="Log food" subtitle={date === localDateKey(new Date()) ? 'Today' : date} onBack={() => router.back()} backLabel="Close" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
+        {typing ? null : <>
         <Text style={[styles.eyebrow, { color: c.mutedText }]}>ADDING TO</Text>
         <View style={styles.slots} accessibilityRole="radiogroup" accessibilityLabel="Add to">
           {SLOTS.map((s) => {
@@ -91,9 +102,10 @@ export function LogFoodScreen() {
           })}
         </View>
         <PhotoEntry onPicked={(uri) => router.push({ pathname: '/diet/photo', params: { uri, date, slot } })} />
+        </>}
         <View style={[styles.search, { backgroundColor: c.card, borderColor: c.border }]}>
           <Search size={20} color={c.mutedText} />
-          <TextInput value={query} onChangeText={setQuery} placeholder="Find a food, e.g. dal or poha" placeholderTextColor={c.mutedText}
+          <TextInput value={query} onChangeText={setQuery} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholder="Find a food, e.g. dal or poha" placeholderTextColor={c.mutedText}
             accessibilityLabel="Search foods" returnKeyType="search" autoCorrect={false} style={[styles.input, { color: c.text }]} />
           {query ? <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" style={styles.clear}><X size={18} color={c.mutedText} /></Pressable> : null}
         </View>
@@ -118,13 +130,13 @@ export function LogFoodScreen() {
             <Search size={13} color={c.accent} /><Text style={[styles.suggestionText, { color: c.text }]}>{q}</Text>
           </Pressable>)}</View> : null}
         </View> : null}
-        <QuickAdd onAdd={quickAdd} busy={saving} />
+        <QuickAdd onAdd={quickAdd} busy={saving} onShown={() => requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }))} />
       </ScrollView>
-      <BottomBar>
+      {typing && !items.length ? null : <BottomBar>
         <Button title={items.length ? `Add ${items.length} item${items.length === 1 ? '' : 's'} · ${fmt(total.kcal)} kcal to ${SLOT_LABELS[slot]}` : 'Pick something to add'}
           disabled={!items.length} loading={saving} onPress={() => save(items, items.map((it) => it.name).join(', '), 'food')} />
-      </BottomBar>
-    </KeyboardAvoidingView>
+      </BottomBar>}
+    </KeyboardSpace>
   );
 }
 

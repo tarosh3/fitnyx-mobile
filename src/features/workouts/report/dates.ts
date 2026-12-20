@@ -38,7 +38,7 @@ export function clockTime(iso: string | null | undefined): string {
   const d = parse(iso);
   if (!d) return '';
   const h = d.getHours();
-  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
 /** '07:42' (sorts and parses in spreadsheets), or '' when unknown. */

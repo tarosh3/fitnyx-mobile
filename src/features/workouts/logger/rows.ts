@@ -29,6 +29,9 @@ export const defaultSetsFor = (ex: Exercise | null) => (trackingOf(ex) === 'card
 
 const targetSets = (b: Pick<Block, 'planned' | 'exercise'>) => (b.planned ? b.planned.target_sets ?? defaultSetsFor(b.exercise) : 0);
 
+/** Something was done in this set: 500 kg × 0 is no record (the server's UserExerciseLog.Done). */
+export const setDone = (l: Partial<Pick<ExerciseLog, 'reps' | 'duration_sec' | 'distance_m'>>) => (l.reps ?? 0) > 0 || (l.duration_sec ?? 0) > 0 || (l.distance_m ?? 0) > 0;
+
 /** Less help than ever on an assisted exercise. Unknown best = no claim. */
 export function beatsBestAssist(b: Pick<Block, 'bestAssistKg'>, assistKg: number | null | undefined): boolean {
   return b.bestAssistKg != null && assistKg != null && assistKg < b.bestAssistKg;

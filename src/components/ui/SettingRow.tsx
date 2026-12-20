@@ -81,12 +81,18 @@ export function SettingRow({
     </View>
   );
 
-  if (isSwitch || !onPress) {
+  if (isSwitch) {
+    // The whole row switches it; screen readers use the Switch itself.
+    return (
+      <PressableScale accessible={false} onPress={() => onSwitchChange!(!switchValue)} style={styles.outer}>{content}</PressableScale>
+    );
+  }
+  if (!onPress) {
     return <View style={styles.outer}>{content}</View>;
   }
 
   return (
-    <PressableScale onPress={onPress} style={styles.outer}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={styles.outer}>
       {content}
     </PressableScale>
   );

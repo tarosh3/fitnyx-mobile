@@ -60,7 +60,7 @@ export function SummaryScreen() {
   const previous = s?.plan_id ? history.data?.find((h) => h.plan_id === s.plan_id && h.id !== s.id && h.status === 'completed' && h.started_at < s.started_at) : undefined;
   const t = d.totals;
   const change = previous && previous.total_volume_kg > 0 && t.volumeKg > 0 ? Math.round(((t.volumeKg - previous.total_volume_kg) / previous.total_volume_kg) * 100) : null;
-  const xp = s ? workoutXp(s.total_duration_sec, t.volumeKg) : 0;
+  const xp = s ? workoutXp(s.total_duration_sec, t.volumeKg, s.completed_at ?? new Date().toISOString()) : 0;
   const prLogs = d.logs.filter((l) => l.is_pr);
 
   const done = () => router.dismissTo('/workouts');
@@ -120,7 +120,7 @@ export function SummaryScreen() {
             t.volumeKg > 0 ? { label: 'Training time', value: fmtClock(s?.total_duration_sec ?? 0) } : { label: 'Exercises', value: String(d.groups.length) },
             { label: 'Sets completed', value: String(t.sets) },
             ...(t.distanceM > 0 ? [{ label: 'Distance', value: fmtKm(t.distanceM), unit: 'km' }] : []),
-            ...(s?.kcal != null ? [{ label: 'Energy burned', value: s.kcal.toLocaleString('en-IN'), unit: 'kcal' }] : []),
+            ...(s?.kcal != null ? [{ label: 'Energy burned', value: s.kcal.toLocaleString('en-US'), unit: 'kcal' }] : []),
           ]} />
         </CompletionHero>
 

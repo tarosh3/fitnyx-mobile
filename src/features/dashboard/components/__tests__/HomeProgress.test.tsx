@@ -26,9 +26,9 @@ describe('HomeWeekSummary local calendar days', () => {
     );
 
     expect(screen.getAllByTestId(/^home-activity-/)).toHaveLength(7);
-    expect(screen.getByLabelText('Sunday, Dec 28, 0 workouts')).toBeTruthy();
-    expect(screen.getByLabelText('Thursday, Jan 1, 1 workout')).toBeTruthy();
-    expect(screen.getByLabelText('Saturday, Jan 3, 2 workouts, today')).toBeTruthy();
+    expect(screen.getByLabelText('Sunday 28 Dec, 0 workouts')).toBeTruthy();
+    expect(screen.getByLabelText('Thursday 1 Jan, 1 workout')).toBeTruthy();
+    expect(screen.getByLabelText('Saturday 3 Jan, 2 workouts, today')).toBeTruthy();
     expect(screen.queryByTestId('home-activity-2025-12-27')).toBeNull();
     expect(screen.queryByTestId('home-activity-2026-01-04')).toBeNull();
   });

@@ -62,7 +62,7 @@ function dayLabel(d: Date): string {
   const days = Math.round((startOf(new Date()) - startOf(d)) / 86_400_000);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 const styles = StyleSheet.create({

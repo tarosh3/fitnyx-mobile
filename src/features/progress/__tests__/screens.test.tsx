@@ -24,7 +24,7 @@ jest.mock('@/src/hooks/useThemeColors', () => ({ useThemeColors: () => require('
 jest.mock('@/src/providers/AuthProvider', () => ({
   useAuth: () => ({ user: { id: 'user-1' }, avatarUrl: null, userProfile: { first_name: 'Tarosh', last_name: 'Mathuria', username: 'tarosh3', bio: 'Lifting and running.' } }),
 }));
-jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
+jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useOverlayInset: () => 0 }));
 jest.mock('@/src/hooks/useRetentionMetrics', () => ({
   useRetentionMetrics: () => ({ dailyInsight: 'Squat is up 7.5 kg in 8 weeks.', level: 3, xp: 3420, nextLevelXp: 4500, levelProgress: 28, sessions: [] }),
 }));

@@ -64,7 +64,7 @@ export function PlanScreen() {
     try {
       await start();
       setConfirm(false);
-      toast('Your starter program is on — today’s workout is on Train', 'success');
+      toast('Your starter program is on. Your next workout is on Train', 'success');
       goTo('/workouts');
     } catch {
       toast('Couldn’t start the program. Check your connection and try again.', 'error');

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { computeStats } from '@/src/features/roam/geo';
 import { useServerBack } from '@/src/hooks/useServerBack';
@@ -44,6 +44,8 @@ export function pendingSummary(input: CreateActivityInput): ActivitySummary {
   };
 }
 
+const PAGE = 20;
+
 async function loadPending(): Promise<ActivitySummary[]> {
   const queue = await getOfflineQueue().catch(() => []);
   return queue
@@ -52,7 +54,16 @@ async function loadPending(): Promise<ActivitySummary[]> {
     .sort((a, b) => b.started_at.localeCompare(a.started_at));
 }
 
-/** Roam history + this week's totals: cached first, refreshed on every focus. */
+/** Adds an older page; a Roam saved meanwhile shifts the pages, so repeats are dropped. */
+export function appendPage(list: ActivitySummary[], page: ActivitySummary[]): ActivitySummary[] {
+  const seen = new Set(list.map((a) => a.id));
+  return [...list, ...page.filter((a) => !seen.has(a.id))];
+}
+
+/**
+ * Roam history + this week's totals: cached first, refreshed on every focus.
+ * Older pages load on demand (`loadMore`) and are kept across refreshes.
+ */
 export function useRoamActivities(userId: string | undefined) {
   const [data, setData] = useState<ActivityListResponse | null>(null);
   const [pending, setPending] = useState<ActivitySummary[]>([]);
@@ -60,6 +71,10 @@ export function useRoamActivities(userId: string | undefined) {
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [older, setOlder] = useState<ActivitySummary[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const moreRef = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!userId) {
@@ -107,6 +122,26 @@ export function useRoamActivities(userId: string | undefined) {
   // A Roam saved offline just uploaded: swap its pending row for the real one.
   useEffect(() => onOfflineSync(() => refresh()), [refresh]);
   useServerBack(refresh, failed);
+  useEffect(() => setOlder([]), [userId]);
 
-  return { data, pending, loading, error, offline, refresh };
+  const firstPage = data?.data;
+  const all = useMemo(() => (firstPage ? appendPage(firstPage, older) : []), [firstPage, older]);
+  const hasMore = !!data && all.length < data.meta.total;
+  const loadMore = useCallback(async () => {
+    if (moreRef.current) return;
+    moreRef.current = true;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    try {
+      const res = await listActivities(Math.floor(all.length / PAGE) + 1, PAGE);
+      setOlder((prev) => appendPage(prev, res.data));
+    } catch (e) {
+      if (!isAuthError(e)) setMoreFailed(true);
+    } finally {
+      moreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [all.length]);
+
+  return { data, list: all, pending, loading, error, offline, refresh, hasMore, loadMore, loadingMore, moreFailed };
 }

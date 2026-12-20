@@ -27,7 +27,10 @@ export async function getFitnessProfile(): Promise<FitnessProfile> {
   return fetchWithAuth('/fitness-profile');
 }
 
-export async function updateFitnessProfile(data: Partial<FitnessProfile>): Promise<FitnessProfile> {
+/** Left out = kept; null = cleared. */
+export type FitnessProfileUpdate = Partial<Omit<FitnessProfile, 'target_weight_kg' | 'years_training'>> & { target_weight_kg?: number | null; years_training?: number | null };
+
+export async function updateFitnessProfile(data: FitnessProfileUpdate): Promise<FitnessProfile> {
   return fetchWithAuth('/fitness-profile', {
     method: 'PUT',
     body: JSON.stringify(data),

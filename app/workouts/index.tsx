@@ -13,7 +13,7 @@ import { TrainTab } from '@/src/features/workouts/train/TrainTab';
 import { useToast } from '@/src/features/workouts/ui/Toast';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { useAuth } from '@/src/providers/AuthProvider';
-import { useWorkoutOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
+import { useOverlayInset } from '@/src/providers/WorkoutOverlayProvider';
 import { radii, spacing, type } from '@/src/styles/tokens';
 
 type Tab = 'train' | 'history' | 'exercises';
@@ -31,7 +31,7 @@ function greeting(d = new Date()): string {
 /** The Workouts tab: everything to train, look back and learn, in one place. */
 export default function WorkoutsScreen() {
   const c = useThemeColors();
-  const workoutInset = useWorkoutOverlayInset();
+  const workoutInset = useOverlayInset();
   const { width, fontScale } = useWindowDimensions();
   const compactTabs = width < 360 || fontScale > 1.2;
   const insets = useSafeAreaInsets();

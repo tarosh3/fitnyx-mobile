@@ -29,10 +29,12 @@ export function GhostLiveCard({ ghost, state }: { ghost: Ghostly; state: RaceSta
     sub = `Past its finish · ${vs}`;
     tone = won ? c.accent : c.warning;
   } else {
-    const ahead = Math.round(state.aheadSec) >= 0;
-    big = `${formatGap(state.aheadSec)} ${ahead ? 'ahead' : 'behind'}`;
-    sub = `${formatDistance(Math.abs(state.aheadM))} ${state.aheadM >= 0 ? 'in front' : 'back'} · ${vs}`;
-    tone = ahead ? c.accent : c.warning;
+    // Less than a second apart is level: "0:00 ahead" next to "1 m back" contradicted itself.
+    const level = Math.round(state.aheadSec) === 0;
+    const ahead = state.aheadSec >= 0;
+    big = level ? 'Level' : `${formatGap(state.aheadSec)} ${ahead ? 'ahead' : 'behind'}`;
+    sub = level ? `Neck and neck · ${vs}` : `${formatDistance(Math.abs(state.aheadM))} ${ahead ? 'in front' : 'back'} · ${vs}`;
+    tone = ahead || level ? c.accent : c.warning;
   }
   return (
     <View style={[styles.live, { backgroundColor: c.card, borderColor: c.border }]} accessibilityLiveRegion="polite" testID="ghost-live">
@@ -60,7 +62,7 @@ export function RaceResultCard({ ghost, ghostDistanceM, state, myDistanceM }: { 
     title = 'Race not finished';
     const left = `You stopped ${formatDistance(Math.max(0, ghostDistanceM - myDistanceM))} before its finish`;
     body = state.kind === 'racing'
-      ? `${left}, ${formatGap(state.aheadSec)} ${Math.round(state.aheadSec) >= 0 ? 'ahead' : 'behind'} at that point. Racing ${name}.`
+      ? `${left}, ${Math.round(state.aheadSec) === 0 ? 'level' : `${formatGap(state.aheadSec)} ${state.aheadSec >= 0 ? 'ahead' : 'behind'}`} at that point. Racing ${name}.`
       : `${left}. Racing ${name}.`;
   }
   const Icon = won ? Trophy : Ghost;

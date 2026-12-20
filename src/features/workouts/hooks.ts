@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getDefaultWorkoutPlans, type WorkoutPlanWithDays } from '@/src/lib/api/workoutPlans';
 import { listRoutines, type Routine } from '@/src/lib/api/routines';
@@ -104,7 +104,44 @@ export function useRoutines() {
   return useCachedResource<Routine[]>(user ? cacheKeys.routines(user.id) : null, listRoutinesForOffline, cacheTTL.LONG);
 }
 
-export function useWorkoutHistory(limit = 50) {
+const HISTORY_PAGE = 50;
+
+/** Adds an older page; a workout finished meanwhile shifts the pages, so repeats are dropped. */
+export function appendSessions(list: HistorySession[], page: HistorySession[]): HistorySession[] {
+  const seen = new Set(list.map((s) => s.id));
+  return [...list, ...page.filter((s) => !seen.has(s.id))];
+}
+
+/** The newest workouts (`useWorkoutHistory`) plus older pages on demand, kept while the screen is open. */
+export function useOlderWorkouts(newest: HistorySession[] | null) {
+  const [older, setOlder] = useState<HistorySession[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const busy = useRef(false);
+  const list = useMemo(() => appendSessions(newest ?? [], older), [newest, older]);
+  // The first page comes from the cache without a total: a full one means there may be more.
+  const hasMore = !!newest && (total == null ? newest.length >= HISTORY_PAGE : list.length < total);
+  const loadMore = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    try {
+      const res = await getSessionsHistory(Math.floor(list.length / HISTORY_PAGE) + 1, HISTORY_PAGE);
+      setOlder((prev) => appendSessions(prev, res.data ?? []));
+      setTotal(res.meta?.total ?? 0);
+    } catch {
+      setMoreFailed(true);
+    } finally {
+      busy.current = false;
+      setLoadingMore(false);
+    }
+  }, [list.length]);
+  return { list, hasMore, loadMore, loadingMore, moreFailed };
+}
+
+export function useWorkoutHistory(limit = HISTORY_PAGE) {
   const { user } = useAuth();
   return useCachedResource<HistorySession[]>(
     user ? cacheKeys.workoutHistory(user.id) : null,

@@ -69,11 +69,20 @@ export function cancelRestAlert(): Promise<void> {
   });
 }
 
-/** Asks once, at the first rest: the moment the alert makes sense. Afterwards the phone's setting decides. */
+/** Only the phone's setting decides here; RestAlertHint does the asking, with the reason next to it. */
 async function allowed(): Promise<boolean> {
   const { authorizationStatus } = await notifee.getNotificationSettings();
-  if (authorizationStatus > 0) return true;
-  if (await AsyncStorage.getItem(cacheKeys.restAlertAsked)) return false;
+  return authorizationStatus > 0;
+}
+
+/** Whether to offer the alert: notifications are off and this was never asked. */
+export async function canOfferRestAlert(): Promise<boolean> {
+  if (Platform.OS === 'web' || (await allowed())) return false;
+  return !(await AsyncStorage.getItem(cacheKeys.restAlertAsked));
+}
+
+/** The user's answer to the offer. Either way it isn't offered again. */
+export async function answerRestAlertOffer(yes: boolean): Promise<boolean> {
   await AsyncStorage.setItem(cacheKeys.restAlertAsked, '1');
-  return ensurePermission();
+  return yes ? ensurePermission() : false;
 }

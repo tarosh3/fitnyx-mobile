@@ -21,7 +21,9 @@ describe('challenge progress', () => {
   it('keeps completed goals within their progress track', () => {
     const screen = render(<Challenges monthWorkouts={18} streakWeeks={9} level={4} levelProgress={0} xpToNext={1000} />);
     expect(screen.getByTestId('challenge-month-progress').props.accessibilityValue.now).toBe(100);
-    expect(screen.getByTestId('challenge-streak-progress').props.accessibilityValue.now).toBe(100);
+    // 4 and 8 weeks are done, so the next goal is 12: never a badge that's already earned.
+    expect(screen.getByTestId('challenge-streak-progress').props.accessibilityValue.now).toBe(75);
+    expect(screen.getByText('Train 12 weeks in a row')).toBeOnTheScreen();
     expect(screen.getByTestId('challenge-level-progress').props.accessibilityValue.now).toBe(0);
   });
 });

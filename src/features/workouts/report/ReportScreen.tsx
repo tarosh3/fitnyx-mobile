@@ -93,7 +93,7 @@ export function ReportScreen() {
                 </View>
                 {empty ? <Text style={[styles.body, { color: c.mutedText }]}>Nothing logged in this period.</Text> : null}
                 {totals.exercises.slice(0, 5).map((e) => (
-                  <Text key={e.uuid} style={[styles.body, { color: c.text }]} numberOfLines={1}>
+                  <Text key={e.uuid} style={[styles.body, { color: c.text }]}>
                     {e.title} <Text style={{ color: c.mutedText }}>· {e.sets} sets{e.bestWeightKg ? ` · best ${e.bestWeightKg} kg × ${e.bestReps}` : ''}</Text>
                   </Text>
                 ))}

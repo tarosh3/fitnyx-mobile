@@ -14,6 +14,7 @@ import { cacheClear, cacheGet, cacheGetStale, cacheKeys, cacheSet, cacheTTL } fr
 import { clearOfflineQueue, getOfflineQueue } from '@/src/lib/cache/indexeddb';
 import { clearAllOfflineData } from '@/src/lib/offline/offlineStore';
 import { clearAllReminders } from '@/src/lib/reminders';
+import { syncBackup } from '@/src/lib/backup';
 import { clearAllWaterData } from '@/src/lib/water';
 import { processOfflineQueue } from '@/src/lib/offline/syncEngine';
 import { syncCatalog } from '@/src/lib/offline/catalogCache';
@@ -534,6 +535,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     // Signing out deletes the offline queue: send what's still waiting first.
     await processOfflineQueue().catch(() => undefined);
+    // Water and reminders are wiped below; the server keeps the copy.
+    if (user?.id) await syncBackup(user.id);
     // End the backend session while the token still works (best effort).
     await endBackendSession();
     // Supabase first. Offline its sign-out fails and keeps the session —

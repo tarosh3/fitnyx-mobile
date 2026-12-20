@@ -22,7 +22,7 @@ const mockEmptySummary = {
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/src/providers/ThemeProvider', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 jest.mock('@/src/providers/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'one' }, userProfile: { first_name: 'Alexandria Catherine', last_name: 'Morgan', username: 'alexmorgan', bio: 'Building strength.' }, avatarUrl: null }) }));
-jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useWorkoutOverlayInset: () => 0 }));
+jest.mock('@/src/providers/WorkoutOverlayProvider', () => ({ useOverlayInset: () => 0 }));
 jest.mock('@/src/hooks/useRetentionMetrics', () => ({ useRetentionMetrics: () => ({
   loading: mockLoading, error: mockFailed, level: 9, xp: 12540, nextLevelXp: 13500, levelProgress: 36, refresh: mockRefresh,
   sessions: mockEmpty || mockLoading || mockFailed ? [] : [{ id: 'w1', status: 'completed', plan_name: 'Upper body', started_at: '2026-10-22T06:00:00Z', finished_at: '2026-10-22T06:40:00Z', total_duration_sec: 2400, total_volume_kg: 4200, total_sets: 18 }],

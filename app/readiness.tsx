@@ -8,6 +8,8 @@ import { ScreenEdgeFade } from '@/src/components/ui/ScreenEdgeFade';
 import { useThemeColors } from '@/src/hooks/useThemeColors';
 import { radii, spacing, type } from '@/src/styles/tokens';
 import { BAND_LABEL, type ReadinessDriver } from '@/src/features/readiness/readiness';
+import { ConnectHealthCard } from '@/src/features/readiness/ui/ConnectHealthCard';
+import { useConnectHealth } from '@/src/features/readiness/useConnectHealth';
 import { useReadiness } from '@/src/features/readiness/useReadiness';
 import { ReadinessRing, bandColor } from '@/src/features/readiness/ui/ReadinessRing';
 
@@ -41,6 +43,7 @@ export default function ReadinessScreen() {
   const { readiness, series, refresh } = useReadiness();
   const [refreshing, setRefreshing] = useState(false);
   const color = bandColor(c, readiness.band);
+  const health = useConnectHealth();
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -73,6 +76,8 @@ export default function ReadinessScreen() {
         <Text style={[styles.band, { color }]}>{readiness.score != null ? BAND_LABEL[readiness.band].toUpperCase() : 'NOT READY'}</Text>
         <Text style={[styles.reason, { color: c.text }]}>{readiness.reason}</Text>
       </View>
+
+      {health.canConnect ? <ConnectHealthCard label={health.label} onConnect={async () => { if (await health.connect()) await refresh(); }} /> : null}
 
       <Text style={[styles.sectionTitle, { color: c.mutedText }]}>TODAY VS YOUR BASELINE</Text>
       <View style={[styles.card, { backgroundColor: c.card }]}>

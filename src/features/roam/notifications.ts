@@ -91,6 +91,9 @@ export function syncRoamNotification(force = false): Promise<void> {
     // Daily goals: halfway / reached notifications, also while the screen is off.
     if (meta.status === 'recording') void checkGoalMilestones(meta.clientId, stats);
     const snapshot = roamSnapshot(meta, points, Date.now(), stats);
+    // The native notification prints runs and walks as "<pace> /km" while the app
+    // shows km/h; send both, so the two screens can be compared.
+    if (Platform.OS === 'android' && snapshot.pace !== '—') snapshot.pace = `${snapshot.speed} km/h · ${snapshot.pace}`;
     if ((await pending()).some((action) => action.sessionId === meta.clientId)) return;
     if (Platform.OS === 'android') {
       // Racing a ghost: its gap takes the status line while GPS is fine. (iOS draws

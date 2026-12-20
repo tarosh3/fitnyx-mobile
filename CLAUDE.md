@@ -358,11 +358,28 @@ _Claude updates this section automatically when corrections are made._
 - **Never pipe `npx jest` into `grep … | head` while debugging.** If Jest can't exit (a React Query client's GC timer is still open), the pipe stays open and grep's block buffer shows nothing, so finished tests look like a hang (lost ~15 min on 2026-10-19). Redirect to a file (`> log 2>&1`) and read it; in tests that render a `QueryClientProvider`, `clear()` every client in `afterEach`.
 - **New `app/` routes fail `tsc --noEmit` with typed-routes errors until `.expo/types/router.d.ts` regenerates** — `expo export` does NOT regenerate it; run `npx expo start` briefly (or let the dev server run) after adding/removing route files. CI is unaffected (no `.expo/` = loose types).
 
+### Android review (2026-12-20)
+
+- **A set counts only if something was done** (`setDone` in `workouts/logger/rows.ts` ↔ backend `UserExerciseLog.Done()` / `doneSetSQL`): 500 kg × 0 reps became a personal record. Any new query or screen that looks for bests needs the same check — change all together.
+- **XP: from 21 Dec 2026 a workout under 10 minutes earns part of the 300 base** (`workoutXp` ↔ backend `xpBaseSQL`; both check the finish date, so older totals stay). Change both together.
+- **Unlogged logger rows are saved on the phone** (`logger/rowStore.ts`, `cacheKeys.sessionRows`), so added exercises, extra rows and typed numbers survive a restart. A new field on a draft row is saved with it; a new kind of row change must go through the blocks for `toSaved` to see it.
+- **A Roam in progress shows on every tab** (`RoamIndicator`), and tracking restarts when the app opens after being killed. Content and toasts above the dock clear `useOverlayInset()` (workout player + Roam bar), never `useWorkoutOverlayInset()` alone.
+- **`dropStaleStart` (geo.ts) drops a cached first GPS position** (one point across town drew a line over the map and added its height to the climb). Run it before any distance, map or upload.
+- **Interval reminders go through `intervalTimes`**, one daily trigger per time and spread out evenly when there are too many: the old repeating trigger ignored the active hours.
+- **Emptying a profile field needs `clear: ['last_name', …]` on `PUT /users/me`** (first_name, last_name, phone, avatar_url). An empty value alone keeps the saved one, because older apps send fields that failed to load as empty.
+- **Fitness profile values go through `profile/fitnessProfile.ts`** (days `mon`, injury ids, equipment sets, diet aliases): the screen wrote "Mon" next to onboarding's "mon", so two picked days became five. Username wording and rules: `profile/usernameRules.ts` for onboarding and Edit Profile. Body entry limits: `src/lib/bodyLimits.ts` ↔ backend `metric_handler.go`.
+- **Phone-only data is backed up** (`src/lib/backup.ts` ↔ `/me/backup`, table `user_backups`): water (60 days), reminders, units, Filo's language. It reads the server copy once per sign-in before sending anything, the phone's own value always wins, and it fails silently. A new phone-only setting worth keeping goes into `backupKeys`; the body is capped at 96 KB. Compare with sorted keys: jsonb hands them back in its own order.
+- **Dates are `en-GB` ("20 Dec 2026"), numbers `en-US` ("1,234")**, never `en-IN` (1,00,529) or the phone's own locale: one screen mixed three styles. A date of birth is a calendar date: never pass it through a time zone.
+- **A single-line `TextInput` with a letter-spaced or centred long value can lose its first letter on Android.** The Roam name uses `multiline` + `submitBehavior="blurAndSubmit"`.
+- Settings' language row changes only Filo's replies (backend `agent.LanguagePreference`); the Rate row stays hidden until the `rate_app` flag is on, as there is no store page yet. Lifting is in kg everywhere; pounds apply to body weight only.
+
 ### Android build (`expo run:android`)
 
 - **`android/` is gitignored (prebuild-managed).** After cloning or if a build fails on stale native config, regenerate with `npx expo prebuild -p android --clean` so config plugins (`plugins/withNotifeeRepo.js`, `withNotifIcon.js`, `withFirebasePodfileFix.js`) re-apply. Never hand-edit `android/` — fix the config plugin instead.
 - **`prebuild --clean` wipes `android/local.properties`** → build fails `SDK location not found`. Recreate it: `sdk.dir=/Users/taroshmathuria/Library/Android/sdk`. `ANDROID_HOME` is NOT set in the shell/profile; SDK lives at `~/Library/Android/sdk` (has platforms 35/36/36.1).
 - **Notifee maven repo:** `expo run:android` passes `--configure-on-demand` + `org.gradle.parallel=true`, so notifee's own `rootProject.allprojects` repo injection runs too late → `Could not find app.notifee:core`. `plugins/withNotifeeRepo.js` must inject `maven { url "$rootDir/../node_modules/@notifee/react-native/android/libs" }` into the app's `allprojects.repositories`. That plugin's gate must be `config.modResults.language === 'groovy'` (NOT `'gradle'`) — `withProjectBuildGradle` sets `language` to `'groovy'`/`'kt'`, never `'gradle'`, so the wrong value silently no-ops the plugin.
+
+- **A local Android build can fail in `expo-modules-core` with "libworklets.so … missing and no known rule to make it"** (debug and release). Run `./gradlew :react-native-worklets:mergeDebugNativeLibs` (or `mergeReleaseNativeLibs`), copy `libworklets.so` from `node_modules/react-native-worklets/android/build/intermediates/merged_native_libs/…/lib/<abi>/` into `…/intermediates/cmake/<debug|release>/obj/<abi>/`, then build again.
 
 ### iOS build (local `xcodebuild` / `expo run:ios`)
 
@@ -399,7 +416,9 @@ _Claude updates this section automatically when corrections are made._
 
 ### Keyboard (Android, edge-to-edge)
 
-- **Android no longer resizes the window for the keyboard (edge-to-edge), so `KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}` does nothing on Android** — the keyboard covers the bottom of the form (found 2026-10-12: the auth screens' Log in / Create account button). Use `behavior="padding"` on both platforms, and don't pair a scrollable form with `keyboardDismissMode="on-drag"` on Android (scrolling to reach the button closed the keyboard).
+- **A full-height form uses `KeyboardSpace` (`src/components/ui/KeyboardSpace.tsx`), never `KeyboardAvoidingView`** (2026-12-20). On edge-to-edge Android the "keyboard hidden" event reports the screen without its system bars, so every `KeyboardAvoidingView` kept a blank ~80 dp strip at the bottom after the keyboard closed. Anything else that needs the height takes `useKeyboardHeight(active)`: pass the sheet's `visible`, because a sheet closed with its keyboard up never hears that it went and reopened floating.
+
+- **Android no longer resizes the window for the keyboard (edge-to-edge), so `KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}` does nothing on Android** — the keyboard covers the bottom of the form (found 2026-10-12: the auth screens' Log in / Create account button). Use `KeyboardSpace` (next point), and don't pair a scrollable form with `keyboardDismissMode="on-drag"` on Android (scrolling to reach the button closed the keyboard).
 
 - **Every bottom-pinned button or bar must pad by `insets.bottom`** — absolutely-positioned bars (the Save bar on `app/profile.tsx` / `app/fitness-profile.tsx`) and flex-bottom buttons alike (onboarding's Continue: `OnboardingFlow` pads the step container by `insets.bottom + 10`), and the scroll content above them by the same amount. A fixed `Platform.OS === 'ios' ? 32 : 20` put Android's Save button under the 3-button navigation bar (found 2026-10-13).
 

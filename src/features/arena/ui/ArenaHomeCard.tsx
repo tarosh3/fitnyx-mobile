@@ -39,7 +39,7 @@ export function ArenaHomeCard() {
           {!alone ? (
             <View style={styles.faces}>
               {data.rows.slice(0, 3).map((r, i) => (
-                <Avatar key={r.user.id} uri={r.user.avatar_url || null} name={r.user.name || r.user.username} size={24}
+                <Avatar key={r.user.id} uri={r.user.avatar_url || null} name={r.user.name || r.user.username} size={26}
                   style={[styles.face, { borderColor: c.accentSoft, marginLeft: i ? -10 : 0 }]} />
               ))}
             </View>
@@ -53,7 +53,7 @@ export function ArenaHomeCard() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radii['2xl'], padding: spacing.lg, gap: spacing.base, flexDirection: 'row', alignItems: 'center' },
-  content: { flex: 1, gap: spacing.sm },
+  content: { flex: 1, minWidth: 0, gap: spacing.sm },
   emblem: { width: 48, height: 64, borderWidth: 1, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -64,6 +64,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: type.weight.regular, fontSize: 13, lineHeight: 19 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto', minHeight: 32 },
   ctaText: { fontFamily: type.weight.semibold, fontSize: 14, lineHeight: 20 },
-  faces: { flexDirection: 'row' },
+  // Room for the avatars' rings: Android cut them at the row's edge.
+  faces: { flexDirection: 'row', flexShrink: 0, paddingVertical: 2, paddingRight: 2 },
   face: { borderWidth: 2 },
 });

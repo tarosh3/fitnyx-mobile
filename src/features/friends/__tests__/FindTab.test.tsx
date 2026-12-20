@@ -39,7 +39,7 @@ it('searches as the user types and shows the new state after Add', async () => {
 it('never sends a query that can’t be a username', async () => {
   render(<FindTab onChange={jest.fn()} />);
   fireEvent.changeText(screen.getByTestId('friend-search'), 'kapil sharma');
-  expect(await screen.findByText('Search by username to add friends.')).toBeOnTheScreen();
+  expect(await screen.findByText(/Usernames have only letters, numbers/)).toBeOnTheScreen();
   expect(mockSearch).not.toHaveBeenCalled();
 });
 

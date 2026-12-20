@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type DraftSet, draftToLog, draftToUpdate, trackingOf } from '@/src/features/workouts/model';
-import { type Block, beatsBest, beatsBestAssist, defaultSetsFor, extraRowsAfterLog, nextSetNumber, pendingRows } from '@/src/features/workouts/logger/rows';
+import { type Block, beatsBest, beatsBestAssist, defaultSetsFor, extraRowsAfterLog, nextSetNumber, pendingRows, setDone } from '@/src/features/workouts/logger/rows';
 import { loadProgramTargets, programDayLabel } from '@/src/features/program/data';
 import { applyTargets } from '@/src/features/program/model';
 import { plannedForSwap } from '@/src/features/workouts/today/model';
 import { loadTodayRun, saveTodayRun, type TodayRun } from '@/src/features/workouts/today/store';
+import { loadRows, restoreRows, saveRows, toSaved } from '@/src/features/workouts/logger/rowStore';
 import { loadSupersets, saveSupersets } from '@/src/features/workouts/logger/supersetStore';
 import { type Groups, groupsAfterMove, linkNext, tidyGroups, unlinkTarget } from '@/src/features/workouts/supersets';
 import { moveItem } from '@/src/features/workouts/ui/dragOrder';
@@ -14,7 +15,7 @@ import { useOfflineAware } from '@/src/hooks/useOfflineAware';
 import { fetchExerciseHistory, type ExerciseHistory } from '@/src/lib/api/exercises';
 import { getDayExercises, type WorkoutDayExercise } from '@/src/lib/api/workoutPlans';
 import type { ExerciseLog, WorkoutSession } from '@/src/lib/api/workoutSessions';
-import { idbGet, idbSet } from '@/src/lib/cache/indexeddb';
+import { idbGet, idbGetStale, idbSet } from '@/src/lib/cache/indexeddb';
 import { cacheKeys, cacheTTL } from '@/src/lib/cache/keys';
 import { cacheDayExercises, getCachedDayExercises } from '@/src/lib/db';
 import { cacheExercisesForDay, fetchExerciseWithCache } from '@/src/lib/offline/exerciseCache';
@@ -43,8 +44,14 @@ async function lastAndBest(uuid: string): Promise<{ last: Partial<DraftSet> | nu
   const key = cacheKeys.exerciseHistory(uuid);
   let hist = await idbGet<ExerciseHistory>(key);
   if (!hist) {
-    hist = await fetchExerciseHistory(uuid);
-    idbSet(key, hist, cacheTTL.MEDIUM).catch(() => undefined);
+    try {
+      hist = await fetchExerciseHistory(uuid);
+      idbSet(key, hist, cacheTTL.MEDIUM).catch(() => undefined);
+    } catch (e) {
+      // Offline: last time as this phone knows it beats an empty LAST column.
+      hist = await idbGetStale<ExerciseHistory>(key);
+      if (!hist) throw e;
+    }
   }
   const day = hist?.days?.[hist.days.length - 1];
   let last: Partial<DraftSet> | null = null;
@@ -83,6 +90,9 @@ export function useWorkoutLogger(sessionId: string) {
   blocksRef.current = blocks;
   /** Started from Today's workout: its targets live on this phone. */
   const todayRun = useRef<TodayRun | null>(null);
+  /** Planned exercises of this workout, and those the user took out of it. */
+  const plannedUuids = useRef<string[]>([]);
+  const removed = useRef<string[]>([]);
   const [planTitle, setPlanTitle] = useState<string | null>(null);
 
   const enrich = useCallback((uuid: string) => {
@@ -126,12 +136,19 @@ export function useWorkoutLogger(sessionId: string) {
         setPlanTitle(todayRun.current?.title ?? null);
       }
       setPlannedMissing(missing);
+      const kept = await loadRows(sessionId).catch(() => null);
+      removed.current = kept?.removed ?? [];
+      // Taken out of this workout, and nothing logged for it since.
+      planned = planned.filter((p) => !removed.current.includes(p.exercise_uuid) || byExercise.has(p.exercise_uuid));
+      plannedUuids.current = [...planned.map((p) => p.exercise_uuid), ...removed.current];
       const plannedIds = new Set(planned.map((p) => p.exercise_uuid));
-      const adHoc = Array.from(byExercise.keys()).filter((u) => !plannedIds.has(u));
-      const next = await Promise.all([
+      const added = (kept?.rows ?? []).filter((r) => !r.planned).map((r) => r.uuid);
+      const adHoc = Array.from(new Set([...added, ...byExercise.keys()])).filter((u) => !plannedIds.has(u));
+      const fresh = await Promise.all([
         ...planned.map(async (p, i) => newBlock(p.exercise_uuid, p, p.exercise ?? (await fetchExerciseWithCache(p.exercise_uuid).catch(() => null)), byExercise.get(p.exercise_uuid) ?? [], i)),
         ...adHoc.map(async (u, i) => newBlock(u, null, await fetchExerciseWithCache(u).catch(() => null), byExercise.get(u) ?? [], planned.length + i)),
       ]);
+      const next = restoreRows(fresh, kept?.rows);
       // Changed during this workout (kept on the phone), else as the routine has them.
       const mine = await loadSupersets(sessionId).catch(() => null);
       setBlocks(withGroups(next, tidyGroups(next.map((b) => (mine ? mine[b.uuid] : b.planned?.superset_group) ?? null))));
@@ -171,6 +188,14 @@ export function useWorkoutLogger(sessionId: string) {
     saveTodayRun(todayRun.current).catch(() => undefined);
   }, [plannedOrder, loading]);
 
+  const rowsKey = JSON.stringify(toSaved(blocks));
+  useEffect(() => {
+    if (loading || error) return;
+    const here = new Set(blocksRef.current.map((b) => b.uuid));
+    removed.current = plannedUuids.current.filter((u) => !here.has(u));
+    saveRows(sessionId, toSaved(blocksRef.current), removed.current).catch(() => undefined);
+  }, [rowsKey, loading, error]);
+
   const supersets = blocks.map((b) => `${b.uuid}:${b.superset ?? ''}`).join();
   useEffect(() => {
     if (loading || !blocksRef.current.length) return;
@@ -191,7 +216,7 @@ export function useWorkoutLogger(sessionId: string) {
     let created = await offlineLogSet(sessionId, { exercise_uuid: b.uuid, set_number: nextSetNumber(b.logs), ...draftToLog(t, row) }, LOCAL_FIRST);
     // The server flags records; a set queued offline has no flag until it syncs, so
     // "New best!" never showed offline. Judge it here; the server rechecks on sync.
-    if (isOfflineId(created.id) && (beatsBest(b, created.weight_kg) || beatsBestAssist(b, created.assist_kg))) {
+    if (isOfflineId(created.id) && setDone(created) && (beatsBest(b, created.weight_kg) || beatsBestAssist(b, created.assist_kg))) {
       created = { ...created, is_pr: true };
       markOfflineLogPr(sessionId, created.id).catch(() => undefined);
     }
@@ -246,6 +271,9 @@ export function useWorkoutLogger(sessionId: string) {
     const next = prev.filter((_, i) => i !== bi);
     return withGroups(next, tidyGroups(groupsOf(next)));
   });
+  /** Undo for a removal. */
+  const restoreBlock = (bi: number, b: Block) => setBlocks((prev) => (prev.some((x) => x.uuid === b.uuid) ? prev
+    : withGroups([...prev.slice(0, bi), { ...b, superset: null }, ...prev.slice(bi)], tidyGroups(groupsOf([...prev.slice(0, bi), { ...b, superset: null }, ...prev.slice(bi)])))));
   const moveBlock = (from: number, to: number) => setBlocks((prev) => {
     const next = moveItem(prev, from, to);
     return withGroups(next, groupsAfterMove(groupsOf(next), to));
@@ -267,6 +295,6 @@ export function useWorkoutLogger(sessionId: string) {
 
   return {
     session, setSession, blocks, loading, error, plannedMissing, planTitle, reload: load,
-    logPending, setDraft, updateLog, deleteLog, attachLog, addSet, removePending, addExercises, removeBlock, moveBlock, swapBlock, supersetWithNext, leaveSuperset,
+    logPending, setDraft, updateLog, deleteLog, attachLog, addSet, removePending, addExercises, removeBlock, restoreBlock, moveBlock, swapBlock, supersetWithNext, leaveSuperset,
   };
 }

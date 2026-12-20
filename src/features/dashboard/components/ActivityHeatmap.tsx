@@ -63,13 +63,14 @@ function getIntensityBorder(count: number, theme: string): string {
 interface ActivityHeatmapProps {
     /** Weeks in a row with training; undefined until known. */
     streak?: WeekStreak;
-    /** All completed workouts (same period as totalActiveDays). */
-    totalWorkouts: number;
-    totalActiveDays: number;
+    /** Workouts ever; undefined until known. */
+    totalWorkouts?: number;
+    /** Days with a workout or Roam in the months shown. */
+    activeDays: number;
     activityDays: { get: (dateStr: string) => number | undefined };
 }
 
-export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activityDays }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ streak, totalWorkouts, activeDays, activityDays }: ActivityHeatmapProps) {
     const palette = useThemeColors();
     const { theme } = useTheme();
     const styles = getStyles(palette, theme);
@@ -109,10 +110,10 @@ export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activi
     }, [weeks]);
 
     const statCards = [
-        { icon: Flame, label: 'Current Streak', value: streak ? `${streak.current_weeks}w` : '–', color: '#FF6B35' },
-        { icon: Trophy, label: 'Best Streak', value: streak ? `${streak.best_weeks}w` : '–', color: '#FFD700' },
-        { icon: Calendar, label: 'Active Days', value: `${totalActiveDays}`, color: NEON_LIME },
-        { icon: Zap, label: 'This Week', value: `${thisWeekWorkouts}`, color: '#60A5FA' },
+        { icon: Flame, label: 'Week streak', value: streak ? `${streak.current_weeks}w` : '–', color: '#FF6B35' },
+        { icon: Trophy, label: 'Best streak', value: streak ? `${streak.best_weeks}w` : '–', color: '#FFD700' },
+        { icon: Calendar, label: `Active days, ${MONTHS_BACK} mo`, value: `${activeDays}`, color: NEON_LIME },
+        { icon: Zap, label: 'This week', value: `${thisWeekWorkouts}`, color: '#60A5FA' },
     ];
 
     return (
@@ -123,9 +124,11 @@ export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activi
                     <Target color={NEON_LIME} size={14} />
                     <Text style={styles.sectionTitle}>ACTIVITY</Text>
                 </View>
-                <Text style={styles.totalLabel}>
-                    {totalWorkouts} workout{totalWorkouts !== 1 ? 's' : ''} tracked
-                </Text>
+                {totalWorkouts != null ? (
+                    <Text style={styles.totalLabel}>
+                        {totalWorkouts.toLocaleString('en-US')} workout{totalWorkouts !== 1 ? 's' : ''} so far
+                    </Text>
+                ) : null}
             </View>
 
             {/* Stat Cards Row */}
@@ -211,7 +214,7 @@ export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activi
                 {selectedDay && (
                     <View style={styles.tooltip}>
                         <Text style={styles.tooltipDate}>
-                            {new Date(selectedDay.dateStr + 'T00:00:00').toLocaleDateString('en-US', {
+                            {new Date(selectedDay.dateStr + 'T00:00:00').toLocaleDateString('en-GB', {
                                 weekday: 'short',
                                 month: 'short',
                                 day: 'numeric',
@@ -220,8 +223,8 @@ export function ActivityHeatmap({ streak, totalWorkouts, totalActiveDays, activi
                         </Text>
                         <Text style={styles.tooltipCount}>
                             {selectedDay.count === 0
-                                ? 'No workouts'
-                                : `${selectedDay.count} workout${selectedDay.count > 1 ? 's' : ''}`}
+                                ? 'Rest day'
+                                : `${selectedDay.count} ${selectedDay.count > 1 ? 'activities' : 'activity'}`}
                         </Text>
                     </View>
                 )}

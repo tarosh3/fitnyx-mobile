@@ -1,4 +1,4 @@
-import { Check, Plus, Search, Sparkles } from 'lucide-react-native';
+import { Check, Plus, Search, Sparkles, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -62,6 +62,10 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
   const [picked, setPicked] = useState<Exercise[]>([]);
   const [creating, setCreating] = useState(false);
   const reqId = useRef(0);
+  // While typing, only filters the user picked still count (a part chosen for them would
+  // hide "bench" in a leg workout), and the filter rows give their room to the results.
+  const searching = !!query.trim();
+  const activePart = searching && !partTouched.current ? null : part;
 
   useEffect(() => {
     if (!visible) return;
@@ -139,7 +143,7 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
       setLoading(true);
       try {
         const res = await fetchExercises({
-          page: 1, limit: 40, search: query.trim(), muscle: muscle ?? (part ? MUSCLE_TERM[part] : ''), equipment: equipment ?? undefined,
+          page: 1, limit: 40, search: query.trim(), muscle: muscle ?? (activePart ? MUSCLE_TERM[activePart] : ''), equipment: equipment ?? undefined,
         });
         if (id === reqId.current) { setItems(res.data ?? []); setFailed(false); }
       } catch {
@@ -149,7 +153,7 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
       }
     }, query ? 250 : 0);
     return () => clearTimeout(t);
-  }, [visible, query, part, muscle, equipment]);
+  }, [visible, query, activePart, muscle, equipment]);
 
   const added = useMemo(() => new Set(addedUuids), [addedUuids]);
 
@@ -230,9 +234,16 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
         <Search size={20} color={c.mutedText} />
         {/* Uncontrolled: as a controlled input, fast typing lost letters while the list re-rendered
             ("barbell shoulder press" came out as "B"). The Modal remounts it on open, so defaultValue is enough. */}
-        <TextInput defaultValue={query} onChangeText={setQuery} placeholder="Search by name, muscle or equipment" placeholderTextColor={c.mutedText}
+        <TextInput defaultValue={query} onChangeText={setQuery} placeholder="Search exercises" placeholderTextColor={c.mutedText}
           style={[styles.input, { color: c.text }]} accessibilityLabel="Search exercises" returnKeyType="search" autoCorrect={false} />
       </View>
+      {searching ? (activePart || muscle || equipment ? (
+        <Pressable testID="picker-clear-filters" onPress={() => { partTouched.current = false; setPart(null); setMuscle(null); setEquipment(null); }} accessibilityRole="button"
+          accessibilityLabel="Search everything, without filters" style={[styles.only, { backgroundColor: c.accentSoft }]}>
+          <Text style={[styles.onlyText, { color: c.text }]} numberOfLines={1}>Only {[activePart ? partLabel(activePart) : null, muscle, equipment].filter(Boolean).join(' · ')}</Text>
+          <X size={16} color={c.text} />
+        </Pressable>
+      ) : null) : <>
       <FinderChips part={part} muscle={muscle} equipment={equipment} onPart={(p) => { partTouched.current = true; setPart(p); }} onMuscle={setMuscle} onEquipment={setEquipment} />
       <View style={styles.sortRow}>
         <Text style={[styles.sortLabel, { color: c.mutedText }]}>SORT</Text>
@@ -244,6 +255,7 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
           </Pressable>
         ))}
       </View>
+      </>}
       {reason ? (
         <View testID="picker-reason" style={[styles.reason, { backgroundColor: c.accentSoft }]}>
           <Sparkles size={16} color={c.accent} />
@@ -268,7 +280,7 @@ export function ExercisePicker({ visible, onClose, mode, title, subtitle, initia
   );
 
   return (
-    <Sheet visible={visible} title={title} subtitle={subtitle} onClose={onClose} footer={footer} scroll={false} testID="exercise-picker">
+    <Sheet visible={visible} title={title} subtitle={searching ? undefined : subtitle} onClose={onClose} footer={searching && !picked.length ? undefined : footer} scroll={false} testID="exercise-picker">
       <FlatList
         style={styles.list}
         data={displayed}
@@ -300,6 +312,8 @@ const styles = StyleSheet.create({
   // Content-sized, then shrinks to the space the sheet has left (and scrolls).
   list: { flexGrow: 0, flexShrink: 1 },
   header: { paddingBottom: spacing.sm },
+  only: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radii.pill, marginTop: spacing.sm },
+  onlyText: { fontFamily: type.weight.semibold, fontSize: 14, flexShrink: 1 },
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   sortLabel: { fontFamily: type.weight.bold, fontSize: type.size.micro, letterSpacing: 1, marginRight: 2 },
   sortChip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, minHeight: 34, justifyContent: 'center' },

@@ -46,16 +46,17 @@ interface Props {
   initialTitle: string;
   onCreated: (exercise: Exercise) => void;
   onCancel: () => void;
+  cancelLabel?: string;
 }
 
 /** Add an exercise the catalog doesn't have: private to the user, usable right away (also offline). */
-export function CreateExerciseForm({ initialTitle, onCreated, onCancel }: Props) {
+export function CreateExerciseForm({ initialTitle, onCreated, onCancel, cancelLabel = 'Back to search' }: Props) {
   const c = useThemeColors();
   const [title, setTitle] = useState(initialTitle);
   const [tracking, setTracking] = useState<TrackingType>('weight_reps');
   const [muscle, setMuscle] = useState<string | null>(null);
   const [equipment, setEquipment] = useState<string | null>(null);
-  const [suggest, setSuggest] = useState(true);
+  const [suggest, setSuggest] = useState(false);
   const [busy, setBusy] = useState(false);
   // Shown in the sheet: the app's toasts render underneath its modal.
   const [error, setError] = useState<string | null>(null);
@@ -101,11 +102,11 @@ export function CreateExerciseForm({ initialTitle, onCreated, onCancel }: Props)
           <Text style={[styles.hint, { color: c.mutedText }]}>We may add it to the library with a video and how-to.</Text>
         </View>
       </Pressable>
-      <Text style={[styles.hint, { color: c.mutedText }]}>Only you can see it. Up to {MAX_CUSTOM_EXERCISES} of your own exercises.</Text>
+      <Text style={[styles.hint, { color: c.mutedText }]}>{suggest ? 'Only you can see yours until then.' : 'Only you can see it.'} Up to {MAX_CUSTOM_EXERCISES} of your own exercises.</Text>
       {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.destructive }]}>{error}</Text> : null}
       <View style={styles.actions}>
         <Button testID="custom-create" title="Create exercise" loading={busy} disabled={!valid} onPress={create} style={styles.noFlex} />
-        <Button variant="quiet" title="Back to search" onPress={onCancel} style={styles.noFlex} />
+        <Button variant="quiet" title={cancelLabel} onPress={onCancel} style={styles.noFlex} />
       </View>
     </ScrollView>
   );

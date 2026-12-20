@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, Check, Link2, Plus, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ConfirmModal } from '@/src/components/ui/ConfirmModal';
+import { useSaveState } from '@/src/components/ui/useSaveState';
 import { useRoutines } from '@/src/features/workouts/hooks';
 import { describeTarget, fmtKg, trackingOf } from '@/src/features/workouts/model';
 import { type Groups, groupsAfterMove, linkNext, supersetPlace, tidyGroups } from '@/src/features/workouts/supersets';
@@ -52,8 +54,9 @@ export default function RoutineEditor() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
 
+  const form = useSaveState({ title: title.trim(), items: items.map(({ exercise: _e, ...rest }) => rest) }, { saving, online: !isOffline });
   useEffect(() => {
-    if (!id) return;
+    if (!id) { form.markLoaded(); return; }
     getRoutine(id)
       .then((r) => {
         setTitle(r.title);
@@ -63,7 +66,7 @@ export default function RoutineEditor() {
         })));
       })
       .catch(() => toast('Couldn’t load this routine. Check your connection.', 'error'))
-      .finally(() => setLoading(false));
+      .finally(() => { setLoading(false); form.markLoaded(); });
   }, [id]);
 
   const useTemplate = async (name: string) => {
@@ -106,14 +109,22 @@ export default function RoutineEditor() {
       const others = (routines.data ?? []).filter((r) => r.id !== saved.id);
       routines.setData([saved, ...others]);
       toast(`Saved “${saved.title}”`, 'success');
-      if (id) router.back();
-      else router.replace(`/workouts/routine/${saved.id}`);
+      form.markSaved();
+      setSavedId(saved.id);
     } catch (e: any) {
       toast(e?.data?.error || e?.message || 'Couldn’t save. Try again.', 'error');
     } finally {
       setSaving(false);
     }
   };
+
+  // Leave once the form counts as saved: while it doesn't, leaving asks "Discard changes?".
+  const [savedId, setSavedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!savedId || saving || form.dirty) return;
+    if (id) router.back();
+    else router.replace(`/workouts/routine/${savedId}`);
+  }, [savedId, saving, form.dirty]);
 
   const groups = groupsOf(items);
   const current = editing != null ? items[editing] : null;
@@ -234,6 +245,7 @@ export default function RoutineEditor() {
           })));
           setEditing(null);
         }} />
+      <ConfirmModal {...form.leave} />
     </View>
   );
 }
