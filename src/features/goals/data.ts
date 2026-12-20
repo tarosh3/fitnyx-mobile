@@ -6,6 +6,7 @@ import { readPhoneStepsToday } from '@/src/features/roam/motion';
 import { useCachedResource } from '@/src/features/workouts/hooks';
 import { getGoals, updateGoals, type Goals, type GoalsUpdate } from '@/src/lib/api/goals';
 import { fetchProgressDaily, type ProgressDaily } from '@/src/lib/api/progress';
+import { isProgressDaily } from '@/src/lib/api/progressShape';
 import { localDateKey } from '@/src/lib/api/workoutSessions';
 import { cacheKeys, cacheTTL } from '@/src/lib/cache';
 import { readHealthToday, type HealthToday } from '@/src/lib/health';
@@ -33,6 +34,7 @@ export function useDayActivity(date: string) {
     user ? cacheKeys.progressDaily(user.id, date, date) : null,
     () => fetchProgressDaily(date, date),
     cacheTTL.SHORT,
+    isProgressDaily,
   );
   return { day: activityFromProgress(resource.data?.days.find((d) => d.date === date)), loaded: resource.data != null, refresh: resource.refresh };
 }

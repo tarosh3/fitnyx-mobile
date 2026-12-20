@@ -11,6 +11,7 @@ import {
   type ProgressStrength,
   type ProgressSummary,
 } from '@/src/lib/api/progress';
+import { isProgressDaily, isProgressStrength, isProgressSummary } from '@/src/lib/api/progressShape';
 import { cacheGetStale, cacheKeys, cacheSet, cacheTTL } from '@/src/lib/cache';
 import { progressKey } from '@/src/hooks/queryKeys';
 import { previousRange, type DateRange } from './range';
@@ -25,9 +26,10 @@ export interface BodyMetric {
 
 /**
  * Shows the last stored copy at once (also offline) and refreshes it from the
- * server: cacheGetStale → fetch → cacheSet, as the other tabs do.
+ * server: cacheGetStale → fetch → cacheSet, as the other tabs do. A stored copy
+ * that fails `valid` is ignored, as if nothing was stored.
  */
-function useStored<T>(storeKey: string | null, fetcher: () => Promise<T>) {
+function useStored<T>(storeKey: string | null, fetcher: () => Promise<T>, valid?: (value: unknown) => boolean) {
   const [stored, setStored] = useState<{ key: string; value: T | null } | null>(null);
   useEffect(() => {
     if (!storeKey) return;
@@ -50,7 +52,8 @@ function useStored<T>(storeKey: string | null, fetcher: () => Promise<T>) {
     retry: 1,
   });
 
-  const cached = stored?.key === storeKey ? stored.value : null;
+  const copy = stored?.key === storeKey ? stored.value : null;
+  const cached = copy != null && valid && !valid(copy) ? null : copy;
   const data = query.data ?? cached ?? undefined;
   return {
     data,
@@ -63,15 +66,15 @@ function useStored<T>(storeKey: string | null, fetcher: () => Promise<T>) {
 /** Daily totals for the range and the equally long period before it, in one request. */
 export function useProgressDaily(userId: string | undefined, r: DateRange, enabled = true) {
   const from = previousRange(r).from;
-  return useStored<ProgressDaily>(userId && enabled ? cacheKeys.progressDaily(userId, from, r.to) : null, () => fetchProgressDaily(from, r.to));
+  return useStored<ProgressDaily>(userId && enabled ? cacheKeys.progressDaily(userId, from, r.to) : null, () => fetchProgressDaily(from, r.to), isProgressDaily);
 }
 
 export function useProgressStrength(userId: string | undefined, r: DateRange, enabled = true) {
-  return useStored<ProgressStrength>(userId && enabled ? cacheKeys.progressStrength(userId, r.from, r.to) : null, () => fetchProgressStrength(r.from, r.to));
+  return useStored<ProgressStrength>(userId && enabled ? cacheKeys.progressStrength(userId, r.from, r.to) : null, () => fetchProgressStrength(r.from, r.to), isProgressStrength);
 }
 
 export function useProgressSummary(userId: string | undefined) {
-  return useStored<ProgressSummary>(userId ? cacheKeys.progressSummary(userId) : null, fetchProgressSummary);
+  return useStored<ProgressSummary>(userId ? cacheKeys.progressSummary(userId) : null, fetchProgressSummary, isProgressSummary);
 }
 
 /** Goal, level, location… — without the weight history useBodyMetrics also loads. */

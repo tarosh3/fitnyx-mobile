@@ -38,19 +38,27 @@ function sharedFetch<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
  * Cached data for a Workouts screen: shows the last saved copy at once (also
  * offline — cache TTL is freshness, not lifetime), then refetches and saves.
  * Refetches whenever the screen comes back into focus, and after a failed load
- * once the server answers again.
+ * once the server answers again. A saved copy that fails `valid` is ignored.
  */
-export function useCachedResource<T>(key: string | null, fetcher: () => Promise<T>, ttl: number): Resource<T> {
+export function useCachedResource<T>(
+  key: string | null,
+  fetcher: () => Promise<T>,
+  ttl: number,
+  valid?: (value: unknown) => boolean,
+): Resource<T> {
   const [data, setDataState] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const validRef = useRef(valid);
+  validRef.current = valid;
 
   useEffect(() => {
     if (!key) return;
     let alive = true;
     cacheGetStale<T>(key).then((cached) => {
+      if (validRef.current && !validRef.current(cached)) return;
       if (alive && cached != null) setDataState((prev) => prev ?? cached);
     });
     return () => {
