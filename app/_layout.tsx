@@ -170,10 +170,22 @@ function RootLayout() {
     }
   }, [loaded]);
 
+  // The back handler is added once and reads the route through refs. Android
+  // calls the newest handler first: re-adding this one on every route change
+  // (deps [pathname, router]) put it ahead of screens' own handlers, so Back on
+  // "Reset your password" left the screen instead of returning to Log in
+  // (found on the Play build, 2026-12-21).
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const routerRef = useRef(router);
+  routerRef.current = router;
+
   useEffect(() => {
     let currentCount = 0;
 
     const backAction = () => {
+      const router = routerRef.current;
+      const pathname = pathnameRef.current;
       // Back pops the stack; at the root of any other tab it goes to Home
       // (Android convention), and only Home asks for a second press to exit.
       if (router.canGoBack()) {
@@ -209,7 +221,7 @@ function RootLayout() {
     );
 
     return () => backHandler.remove();
-  }, [pathname, router]);
+  }, []);
 
   useEffect(() => {
     rescheduleAllReminders().catch(() => {});
