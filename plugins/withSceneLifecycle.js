@@ -32,12 +32,31 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     guard let windowScene = scene as? UIWindowScene else { return }
     let appDelegate = UIApplication.shared.delegate as? AppDelegate
     let window = UIWindow(windowScene: windowScene)
+    // With scenes, iOS hands links to the scene and never to the app delegate:
+    // not at launch, not while running. Pass them on, or no link opens its screen.
+    var launchOptions = appDelegate?.sceneLaunchOptions ?? [:]
+    if let url = connectionOptions.urlContexts.first?.url {
+      launchOptions[.url] = url
+    }
+    self.scene(scene, openURLContexts: connectionOptions.urlContexts)
     appDelegate?.reactNativeFactory?.startReactNative(
       withModuleName: "main",
       in: window,
-      launchOptions: appDelegate?.sceneLaunchOptions)
+      launchOptions: launchOptions)
     self.window = window
     appDelegate?.window = window
+  }
+
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    let app = UIApplication.shared
+    for context in URLContexts {
+      _ = app.delegate?.application?(app, open: context.url, options: [:])
+    }
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    let app = UIApplication.shared
+    _ = app.delegate?.application?(app, continue: userActivity, restorationHandler: { _ in })
   }
 }
 `;
