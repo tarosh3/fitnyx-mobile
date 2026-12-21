@@ -17,6 +17,7 @@ import { MapControls } from '@/src/features/roam/components/MapControls';
 import { RouteSketch } from '@/src/features/roam/components/RouteSketch';
 import { TERRAIN_ATTRIBUTION, TERRAIN_TILES } from '@/src/features/roam/mapStyle';
 import { useBasemap } from '@/src/features/roam/useBasemap';
+import { useStartCoord } from '@/src/features/roam/useStartCoord';
 import {
   directionMarks,
   endpoints,
@@ -89,6 +90,16 @@ export const RouteMap = React.memo(function RouteMap({
   const bounds = useMemo(() => routeBounds(route), [route]);
   const arrows = useMemo(() => (showDirection ? directionMarks(route) : null), [route, showDirection]);
   const last = route[route.length - 1];
+  // Live: open the map where the user is, not on the whole world (it then flew
+  // across to them on every start). The first view is kept for the map's
+  // life; a remount (basemap fallback) opens on the newest point.
+  const start = useStartCoord(live && !last);
+  const liveCenter = last ?? start.coord;
+  const liveStartView = useMemo(
+    () => (liveCenter ? { center: liveCenter, zoom: 16 } : undefined),
+    [Boolean(liveCenter)], // only the first known point matters
+  );
+  const waitForStart = live && !last && !start.ready;
   const headPoint = useMemo<FeatureCollection<Point>>(
     () => ({
       type: 'FeatureCollection',
@@ -162,7 +173,7 @@ export const RouteMap = React.memo(function RouteMap({
 
   return (
     <View style={[styles.wrap, style]}>
-      {basemap.style !== null ? (
+      {waitForStart ? null : basemap.style !== null ? (
         <Map
           ref={mapRef}
           key={basemap.key}
@@ -191,11 +202,11 @@ export const RouteMap = React.memo(function RouteMap({
               easing="linear"
             />
           ) : live && headingUp ? (
-            <Camera ref={cameraRef} trackUserLocation={HEADING_MODE} zoom={16.5 + zoomOffset} pitch={tilted ? 40 : 0} />
+            <Camera ref={cameraRef} initialViewState={liveStartView} trackUserLocation={HEADING_MODE} zoom={16.5 + zoomOffset} pitch={tilted ? 40 : 0} />
           ) : live && last ? (
-            <Camera ref={cameraRef} center={last} zoom={16 + zoomOffset} pitch={tilted ? 40 : 0} duration={600} />
+            <Camera ref={cameraRef} initialViewState={liveStartView} center={last} zoom={16 + zoomOffset} pitch={tilted ? 40 : 0} duration={600} />
           ) : live ? (
-            <Camera ref={cameraRef} trackUserLocation="default" zoom={15 + zoomOffset} pitch={tilted ? 40 : 0} />
+            <Camera ref={cameraRef} initialViewState={liveStartView} trackUserLocation="default" zoom={15 + zoomOffset} pitch={tilted ? 40 : 0} />
           ) : bounds ? (
             <Camera ref={cameraRef} bounds={bounds} padding={{ top: 40, right: 40, bottom: 40, left: 40 }} duration={0} />
           ) : null}
