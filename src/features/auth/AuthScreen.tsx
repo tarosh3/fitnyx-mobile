@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardSpace } from '@/src/components/ui/KeyboardSpace';
 import { SystemBars } from '@/src/components/ui/SystemBars';
+import { useKeyboardHeight } from '@/src/hooks/useKeyboardHeight';
 import { radii, spacing } from '@/src/styles/tokens';
 import { colors } from '@/src/theme/colors';
 import { AuthForm, type AuthFormHandle } from './AuthForm';
@@ -20,6 +21,13 @@ interface AuthScreenProps {
 export function AuthScreen({ mode, notice }: AuthScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  // On Android the form stops above the navigation bar: scrolling under it
+  // left the last line (the Terms and Privacy links) behind the 3-button bar,
+  // where a tap pressed Back or Home (found on the Play build, 2026-12-21).
+  // With the keyboard up, KeyboardSpace already pads by the keyboard + the bar.
+  const android = Platform.OS === 'android';
+  const navBarSpace = android && !keyboard ? insets.bottom : 0;
 
   const form = useRef<AuthFormHandle>(null);
 
@@ -40,7 +48,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
   );
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
+    <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: navBarSpace }]}>
       <SystemBars style="light" />
       <View style={styles.header}>
         <Pressable
@@ -62,7 +70,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
-          contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}
+          contentContainerStyle={[styles.content, { paddingBottom: android ? spacing.xl : Math.max(insets.bottom, spacing.xl) }]}
           showsVerticalScrollIndicator={false}
           contentInsetAdjustmentBehavior="never"
         >
